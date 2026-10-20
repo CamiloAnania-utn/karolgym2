@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import api from "../api/client";
+import VideoPlayer from "../components/VideoPlayer";
 
 export default function RoutineDetailPage() {
   const { id } = useParams();
@@ -39,15 +40,13 @@ export default function RoutineDetailPage() {
 
       <h1 className="font-display font-extrabold text-3xl sm:text-4xl mt-4">{routine.title}</h1>
 
-      <div className="aspect-video bg-ink-surface border border-ink-line mt-6 flex items-center justify-center">
-        {started ? (
-          <video src={routine.videoUrl} controls autoPlay className="w-full h-full" />
-        ) : (
+      <VideoPlayer src={routine.videoUrl} autoPlay>
+        {started ? undefined : (
           <button onClick={() => setStarted(true)} className="btn-primary">
             ▶ Comenzar entrenamiento
           </button>
         )}
-      </div>
+      </VideoPlayer>
 
       {routine.description && <p className="text-cream-muted mt-6 leading-relaxed">{routine.description}</p>}
 

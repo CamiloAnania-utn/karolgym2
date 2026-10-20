@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import api from "../api/client";
 import { useAuth } from "../context/AuthContext";
+import VideoPlayer from "../components/VideoPlayer";
 
 export default function FreeContentDetailPage() {
   const { id } = useParams();
@@ -31,7 +32,7 @@ export default function FreeContentDetailPage() {
       <h1 className="font-display font-extrabold text-3xl sm:text-4xl mt-2">{item.title}</h1>
       {item.durationMinutes && <p className="text-cream-muted mt-2">{item.durationMinutes} min</p>}
 
-      <div className="aspect-video bg-ink-surface border border-ink-line mt-6 flex items-center justify-center">
+      <VideoPlayer src={item.videoUrl}>
         {requiresLogin ? (
           <div className="text-center px-6">
             <p className="font-display font-bold text-xl mb-2">Iniciá sesión para reproducir este video</p>
@@ -45,10 +46,8 @@ export default function FreeContentDetailPage() {
               </Link>
             </div>
           </div>
-        ) : (
-          <video src={item.videoUrl} controls className="w-full h-full" />
-        )}
-      </div>
+        ) : undefined}
+      </VideoPlayer>
 
       {item.description && <p className="text-cream-muted mt-6 leading-relaxed">{item.description}</p>}
 
