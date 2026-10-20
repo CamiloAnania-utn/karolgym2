@@ -42,16 +42,20 @@ async function start() {
   try {
     await sequelize.authenticate();
 console.log("✅ Conectado a PostgreSQL");
-try {
-  await sequelize.sync();
-  console.log("✅ Modelos sincronizados");
-} catch (syncErr) {
-  if (syncErr.original?.code === "42P07") {
-    console.log("ℹ️  Los modelos ya estaban sincronizados (otra instancia los creo primero)");
-  } else {
-    throw syncErr;
-  }
-}
+// ⚠️ Desde la Fase 0 el schema se maneja con MIGRACIONES (sequelize-cli), no con sync().
+// sync() puede alterar/borrar columnas con datos reales en produccion.
+// Ver backend/MIGRATIONS.md antes de tocar el schema. En bases nuevas (locales),
+// crear el schema con: npm run migrate
+// try {
+//   await sequelize.sync();
+//   console.log("✅ Modelos sincronizados");
+// } catch (syncErr) {
+//   if (syncErr.original?.code === "42P07") {
+//     console.log("ℹ️  Los modelos ya estaban sincronizados (otra instancia los creo primero)");
+//   } else {
+//     throw syncErr;
+//   }
+// }
 
     app.listen(PORT, () => console.log(`🧡 KAROLGYM API corriendo en http://localhost:${PORT}`));
   } catch (err) {
