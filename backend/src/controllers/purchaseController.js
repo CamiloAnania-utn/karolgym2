@@ -1,4 +1,5 @@
 const { Purchase, SubPack, UserPack } = require("../models");
+const { calculatePrice } = require("../services/pricingService");
 
 // Flujo: elegir pack -> elegir version -> ver precio -> elegir metodo de pago -> confirmar.
 exports.createPurchase = async (req, res) => {
@@ -9,14 +10,20 @@ exports.createPurchase = async (req, res) => {
   const subPack = await SubPack.findByPk(subPackId);
   if (!subPack) return res.status(404).json({ error: "Pack no encontrado" });
 
+  // El precio final lo calcula pricingService (hoy = precio base; cupones/descuentos en fases futuras).
+  const { finalPrice } = await calculatePrice({ subPack, userId: req.user.id });
+
   const purchase = await Purchase.create({
     userId: req.user.id,
     subPackId,
-    amount: subPack.price,
+    amount: finalPrice,
     paymentMethod,
     // La transferencia queda pendiente de confirmacion manual; Mercado Pago se confirmaria via webhook (a integrar).
     status: "pendiente",
   });
+  // Recargamos desde la DB para responder amount en el mismo formato exacto que antes
+  // (numeric(10,2) serializado igual que con subPack.price directo).
+  await purchase.reload();
 
   res.status(201).json({ purchase });
 };
