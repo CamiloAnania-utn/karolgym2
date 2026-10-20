@@ -1,4 +1,5 @@
 const { UserPack, SubPack, Pack, Routine, Favorite, FreeContent, CompletedWorkout, User, NotificationSetting } = require("../models");
+const { getUserProgressSummary } = require("../services/progressService");
 
 exports.getProfile = async (req, res) => {
   const setting = await NotificationSetting.findOne({ where: { userId: req.user.id } });
@@ -95,4 +96,10 @@ exports.completeWorkout = async (req, res) => {
   if (!routineId) return res.status(400).json({ error: "Falta routineId" });
   const record = await CompletedWorkout.create({ userId: req.user.id, routineId });
   res.status(201).json({ completed: record });
+};
+
+// Resumen de progreso (total completados + racha de semanas), calculado en el backend.
+exports.progressSummary = async (req, res) => {
+  const summary = await getUserProgressSummary(req.user.id);
+  res.json(summary);
 };
