@@ -94,6 +94,62 @@ exports.deleteRoutine = async (req, res) => {
   res.status(204).send();
 };
 
+// ---- Duplicar ----
+exports.duplicateSubPack = async (req, res) => {
+  const subPack = await SubPack.findByPk(req.params.id, { include: [{ model: Routine, as: "routines" }] });
+  if (!subPack) return res.status(404).json({ error: "No encontrado" });
+
+  const copy = await SubPack.create({
+    packId: subPack.packId,
+    name: `${subPack.name} (copia)`,
+    slug: slugify(`${subPack.name} copia`, { lower: true, strict: true }),
+    level: subPack.level,
+    daysPerWeek: subPack.daysPerWeek,
+    price: subPack.price,
+    description: subPack.description,
+    objective: subPack.objective,
+    isPublished: false,
+    order: subPack.order,
+  });
+
+  if (subPack.routines?.length) {
+    await Routine.bulkCreate(subPack.routines.map((r) => ({
+      subPackId: copy.id,
+      title: r.title,
+      videoUrl: r.videoUrl,
+      description: r.description,
+      durationMinutes: r.durationMinutes,
+      equipment: r.equipment,
+      level: r.level,
+      objective: r.objective,
+      categories: r.categories,
+      order: r.order,
+    })));
+  }
+
+  res.status(201).json({ subPack: copy });
+};
+
+exports.duplicateRoutine = async (req, res) => {
+  const routine = await Routine.findByPk(req.params.id);
+  if (!routine) return res.status(404).json({ error: "No encontrado" });
+
+  const copy = await Routine.create({
+    subPackId: routine.subPackId,
+    title: `${routine.title} (copia)`,
+    videoUrl: routine.videoUrl,
+    description: routine.description,
+    durationMinutes: routine.durationMinutes,
+    equipment: routine.equipment,
+    level: routine.level,
+    objective: routine.objective,
+    categories: routine.categories,
+    order: routine.order,
+  });
+
+  res.status(201).json({ routine: copy });
+};
+
 // ---- Contenido gratuito ----
 exports.createFreeContent = async (req, res) => {
   const item = await FreeContent.create(req.body);
@@ -119,14 +175,18 @@ exports.listAllFreeContent = async (req, res) => {
 };
 
 // ---- Compras / activacion de packs ----
-exports.listPurchases = async (req, res) => {
-  const { status } = req.query;
-  const where = status ? { status } : {};
-  const purchases = await Purchase.findAll({
+// Query compartida: la usan listPurchases y getPendientes para no duplicar logica.
+function purchasesQuery(where) {
+  return Purchase.findAll({
     where,
     include: [{ model: User, as: "user", attributes: ["id", "name", "email"] }, { model: SubPack, as: "subPack" }],
     order: [["createdAt", "DESC"]],
   });
+}
+
+exports.listPurchases = async (req, res) => {
+  const { status } = req.query;
+  const purchases = await purchasesQuery(status ? { status } : {});
   res.json({ purchases });
 };
 
@@ -189,12 +249,27 @@ exports.toggleUserPack = async (req, res) => {
 };
 
 // ---- Personalizados 1:1 ----
-exports.listPersonalizedRequests = async (req, res) => {
-  const requests = await PersonalizedRequest.findAll({
+// Query compartida: la usan listPersonalizedRequests y getPendientes.
+function personalizedRequestsQuery(where = {}) {
+  return PersonalizedRequest.findAll({
+    where,
     include: [{ model: User, as: "user", attributes: ["id", "name", "email"] }],
     order: [["createdAt", "DESC"]],
   });
+}
+
+exports.listPersonalizedRequests = async (req, res) => {
+  const requests = await personalizedRequestsQuery();
   res.json({ requests });
+};
+
+// Pendientes para el panel del dashboard (compras por confirmar + personalizados sin responder).
+exports.getPendientes = async (req, res) => {
+  const [pendingPurchases, pendingPersonalizedRequests] = await Promise.all([
+    purchasesQuery({ status: "pendiente" }),
+    personalizedRequestsQuery({ status: "pendiente" }),
+  ]);
+  res.json({ pendingPurchases, pendingPersonalizedRequests });
 };
 
 exports.updatePersonalizedRequest = async (req, res) => {

@@ -139,6 +139,11 @@ function SubPackRow({ subPack, onRefresh }) {
     onRefresh();
   }
 
+  async function duplicate() {
+    await api.post(`/admin/sub-packs/${subPack.id}/duplicar`);
+    onRefresh();
+  }
+
   async function saveRoutine(data) {
     await api.post("/admin/rutinas", { ...data, subPackId: subPack.id });
     setCreatingRoutine(false);
@@ -167,6 +172,7 @@ function SubPackRow({ subPack, onRefresh }) {
           </div>
         </button>
         <div className="flex gap-2 shrink-0">
+          <button onClick={duplicate} className="btn-ghost !px-3 !py-1.5 text-xs">Duplicar</button>
           <button onClick={() => setEditing(true)} className="btn-ghost !px-3 !py-1.5 text-xs">Editar</button>
           <button onClick={remove} className="btn-ghost !px-3 !py-1.5 text-xs text-coral">Borrar</button>
         </div>
@@ -204,6 +210,11 @@ function RoutineRowAdmin({ routine, onRefresh }) {
     onRefresh();
   }
 
+  async function duplicate() {
+    await api.post(`/admin/rutinas/${routine.id}/duplicar`);
+    onRefresh();
+  }
+
   if (editing) return <RoutineForm initial={routine} onSave={save} onCancel={() => setEditing(false)} />;
 
   return (
@@ -213,6 +224,7 @@ function RoutineRowAdmin({ routine, onRefresh }) {
         <p className="text-xs text-cream-muted">{routine.durationMinutes ? `${routine.durationMinutes} min` : "Sin duración"} {routine.videoUrl ? "· video cargado" : "· sin video"}</p>
       </div>
       <div className="flex gap-2 shrink-0">
+        <button onClick={duplicate} className="btn-ghost !px-3 !py-1 text-xs">Duplicar</button>
         <button onClick={() => setEditing(true)} className="btn-ghost !px-3 !py-1 text-xs">Editar</button>
         <button onClick={remove} className="btn-ghost !px-3 !py-1 text-xs text-coral">Borrar</button>
       </div>

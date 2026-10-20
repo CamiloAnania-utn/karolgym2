@@ -19,6 +19,10 @@ router.delete("/sub-packs/:id", ctrl.deleteSubPack);
 router.post("/rutinas", ctrl.createRoutine);
 router.put("/rutinas/:id", ctrl.updateRoutine);
 router.delete("/rutinas/:id", ctrl.deleteRoutine);
+router.post("/rutinas/:id/duplicar", ctrl.duplicateRoutine);
+
+// Duplicar subpack completo (con todas sus rutinas)
+router.post("/sub-packs/:id/duplicar", ctrl.duplicateSubPack);
 
 // Contenido gratuito
 router.get("/contenido-gratis", ctrl.listAllFreeContent);
@@ -39,6 +43,9 @@ router.post("/usuarios/toggle-pack", ctrl.toggleUserPack);
 // Personalizados
 router.get("/personalizados", ctrl.listPersonalizedRequests);
 router.put("/personalizados/:id", ctrl.updatePersonalizedRequest);
+
+// Pendientes (panel del dashboard)
+router.get("/pendientes", ctrl.getPendientes);
 
 // Estadisticas
 router.get("/estadisticas", ctrl.stats);
