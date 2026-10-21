@@ -42,8 +42,12 @@ exports.getSubPack = async (req, res) => {
 
   const data = subPack.toJSON();
   // Si no lo compro, no mandamos la URL real del video para no filtrarla.
+  // Excepcion: la rutina con order === 1 es "Dia 1 gratis" (preview): pasa con su
+  // videoUrl real y marcada con isPreview para que el front la muestre distinta.
   if (!owned) {
-    data.routines = data.routines.map((r) => ({ ...r, videoUrl: null }));
+    data.routines = data.routines.map((r) =>
+      r.order === 1 ? { ...r, isPreview: true } : { ...r, videoUrl: null }
+    );
   }
   res.json({ subPack: data, owned });
 };
@@ -58,7 +62,11 @@ exports.getRoutine = async (req, res) => {
   const activation = await UserPack.findOne({
     where: { userId: req.user.id, subPackId: routine.subPackId, active: true },
   });
-  if (!activation) return res.status(403).json({ error: "Todavía no compraste este pack" });
+  // Dia 1 (order === 1) es vista previa gratis: se reproduce con cuenta aunque
+  // no haya comprado el pack (consistente con la regla del contenido gratuito).
+  if (!activation && routine.order !== 1) {
+    return res.status(403).json({ error: "Todavía no compraste este pack" });
+  }
 
   res.json({ routine });
 };
