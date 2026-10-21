@@ -1,11 +1,46 @@
-// Servicio de precios. Fase 0: todavia no hay cupones ni combos, pero el contrato
-// ya queda listo: las proximas fases agregan logica de descuento aca (usando
-// couponCode y/o userId) sin tener que tocar purchaseController de nuevo.
+const { Coupon } = require("../models");
+
+// Servicio de precios. Calcula el precio final de un subpack, aplicando el cupon
+// (couponCode) si viene. La firma es la misma desde la Fase 0: quien lo llama no
+// tiene que cambiar nada; los campos extra (couponId, invalidCouponReason) son
+// opcionales segun el caso.
 async function calculatePrice({ subPack, couponCode = null, userId = null }) {
   const basePrice = Number(subPack.price);
-  const discount = 0;
+
+  // Sin cupon: comportamiento original intacto.
+  if (!couponCode) {
+    return { basePrice, discount: 0, finalPrice: basePrice };
+  }
+
+  // Coincidencia EXACTA de code: sensible a mayuzculas/minusculas, sin trim ni
+  // lowercase (documentado a proposito: el admin crea el cupon con ese code exacto).
+  const coupon = await Coupon.findOne({ where: { code: couponCode } });
+  if (!coupon) {
+    return { basePrice, discount: 0, finalPrice: basePrice, invalidCouponReason: "El cupón no existe" };
+  }
+  if (!coupon.active) {
+    return { basePrice, discount: 0, finalPrice: basePrice, invalidCouponReason: "El cupón está desactivado" };
+  }
+  if (coupon.validUntil && coupon.validUntil.getTime() < Date.now()) {
+    return { basePrice, discount: 0, finalPrice: basePrice, invalidCouponReason: "El cupón está vencido" };
+  }
+  if (coupon.maxUses !== null && coupon.usesCount >= coupon.maxUses) {
+    return { basePrice, discount: 0, finalPrice: basePrice, invalidCouponReason: "El cupón alcanzó el máximo de usos" };
+  }
+
+  // Descuento segun tipo.
+  let discount;
+  if (coupon.discountType === "porcentaje") {
+    discount = Math.round(basePrice * (Number(coupon.discountValue) / 100) * 100) / 100;
+  } else {
+    discount = Number(coupon.discountValue);
+  }
+
+  // Nunca negativo: ni el descuento (mas grande que el precio) ni el finalPrice.
+  discount = Math.min(discount, basePrice);
   const finalPrice = basePrice - discount;
-  return { basePrice, discount, finalPrice };
+
+  return { basePrice, discount, finalPrice, couponId: coupon.id };
 }
 
 module.exports = { calculatePrice };
