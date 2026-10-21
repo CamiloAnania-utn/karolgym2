@@ -13,6 +13,7 @@ const CompletedWorkout = require("./CompletedWorkout");
 const Walk = require("./Walk");
 const PersonalizedRequest = require("./PersonalizedRequest");
 const NotificationSetting = require("./NotificationSetting");
+const Coupon = require("./Coupon");
 
 // Pack -> SubPack -> Routine
 Pack.hasMany(SubPack, { foreignKey: "packId", as: "subPacks", onDelete: "CASCADE" });
@@ -78,4 +79,5 @@ module.exports = {
   Walk,
   PersonalizedRequest,
   NotificationSetting,
+  Coupon,
 };
