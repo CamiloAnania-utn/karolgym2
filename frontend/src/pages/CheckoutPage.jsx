@@ -13,16 +13,65 @@ export default function CheckoutPage() {
   const [purchase, setPurchase] = useState(null);
   const [sent, setSent] = useState(false);
   const [copied, setCopied] = useState("");
+  const [couponInput, setCouponInput] = useState("");
+  const [appliedCoupon, setAppliedCoupon] = useState(null); // code si el cupon es valido
+  const [couponError, setCouponError] = useState(null);
+  const [preview, setPreview] = useState(null); // { basePrice, discount, finalPrice }
+  const [checkingCoupon, setCheckingCoupon] = useState(false);
 
   useEffect(() => {
     api.get(`/packs/sub-packs/${subPackId}`).then((res) => setSubPack(res.data.subPack));
   }, [subPackId]);
 
+  async function applyCoupon(e) {
+    e.preventDefault();
+    const code = couponInput;
+    if (!code || checkingCoupon) return;
+    setCheckingCoupon(true);
+    setCouponError(null);
+    try {
+      const res = await api.post("/compras/previsualizar-precio", { subPackId, couponCode: code });
+      const data = res.data;
+      if (data.invalidCouponReason) {
+        setAppliedCoupon(null);
+        setPreview(null);
+        setCouponError(data.invalidCouponReason);
+      } else {
+        setAppliedCoupon(code);
+        setPreview(data);
+      }
+    } catch {
+      setCouponError("No se pudo validar el cupón, probá de nuevo");
+    } finally {
+      setCheckingCoupon(false);
+    }
+  }
+
+  function removeCoupon() {
+    setAppliedCoupon(null);
+    setPreview(null);
+    setCouponError(null);
+    setCouponInput("");
+  }
+
   async function choosePaymentMethod(paymentMethod) {
     setMethod(paymentMethod);
-    const res = await api.post("/compras", { subPackId, paymentMethod });
+    const res = await api.post("/compras", {
+      subPackId,
+      paymentMethod,
+      couponCode: appliedCoupon || undefined,
+    });
     setPurchase(res.data.purchase);
   }
+
+  // Precio final a mostrar: el de la compra si ya existe, si no el del preview del cupon, si no el base.
+  const basePrice = Number(subPack?.price ?? 0);
+  const finalAmount = purchase
+    ? Number(purchase.amount)
+    : preview
+      ? preview.finalPrice
+      : basePrice;
+  const hasDiscount = finalAmount < basePrice;
 
   async function confirmTransferSent() {
     await api.post(`/compras/${purchase.id}/transferencia-enviada`, {});
@@ -62,8 +111,54 @@ export default function CheckoutPage() {
           <p className="text-xs text-cream-muted uppercase">{subPack.pack.name}</p>
           <p className="font-display font-bold text-lg">{subPack.name}</p>
         </div>
-        <PriceTag amount={subPack.price} />
+        <div className="text-right">
+          {hasDiscount && (
+            <p className="text-sm text-cream-muted line-through">
+              {new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 }).format(basePrice)}
+            </p>
+          )}
+          <PriceTag amount={finalAmount} />
+          {hasDiscount && (
+            <p className="text-xs text-moss font-semibold">
+              Ahorrás {new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 }).format(basePrice - finalAmount)}
+            </p>
+          )}
+        </div>
       </div>
+
+      {!method && (
+        <div className="card p-5 mt-4">
+          <p className="label">¿Tenés un cupón?</p>
+          {appliedCoupon ? (
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="font-mono font-bold uppercase text-coral truncate">{appliedCoupon}</p>
+                <p className="text-xs text-cream-muted">
+                  Cupón aplicado: {new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 }).format(preview.discount)} de descuento
+                </p>
+              </div>
+              <button type="button" onClick={removeCoupon} className="btn-ghost !px-3 !py-1.5 text-xs shrink-0">Quitar</button>
+            </div>
+          ) : (
+            <form onSubmit={applyCoupon} className="flex gap-2">
+              <input
+                className="input font-mono uppercase flex-1"
+                placeholder="CÓDIGO"
+                value={couponInput}
+                onChange={(e) => {
+                  setCouponInput(e.target.value);
+                  setCouponError(null);
+                }}
+                disabled={checkingCoupon}
+              />
+              <button type="submit" className="btn-secondary !py-2 text-sm shrink-0" disabled={checkingCoupon}>
+                {checkingCoupon ? "Verificando..." : "Aplicar"}
+              </button>
+            </form>
+          )}
+          {couponError && <p className="text-sm text-coral mt-2">{couponError}</p>}
+        </div>
+      )}
 
       {!method && (
         <div className="grid gap-3 mt-8">
@@ -105,10 +200,10 @@ export default function CheckoutPage() {
               <div>
                 <p className="text-xs text-cream-muted">Monto</p>
                 <p className="font-semibold">
-                  {new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS" }).format(subPack.price)}
+                  {new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS" }).format(finalAmount)}
                 </p>
               </div>
-              <button onClick={() => copy(String(subPack.price), "monto")} className="btn-ghost !px-3 !py-1.5 text-xs">
+              <button onClick={() => copy(purchase.amount, "monto")} className="btn-ghost !px-3 !py-1.5 text-xs">
                 {copied === "monto" ? "¡Copiado!" : "Copiar"}
               </button>
             </div>
