@@ -1,7 +1,7 @@
 const slugify = require("slugify");
 const {
   Pack, SubPack, Routine, FreeContent, Purchase, UserPack, User,
-  PersonalizedRequest, CompletedWorkout, Favorite,
+  PersonalizedRequest, CompletedWorkout, Favorite, Coupon,
 } = require("../models");
 
 // ---- Packs ----
@@ -280,6 +280,30 @@ exports.updatePersonalizedRequest = async (req, res) => {
   if (adminNotes !== undefined) request.adminNotes = adminNotes;
   await request.save();
   res.json({ request });
+};
+
+// ---- Cupones ----
+exports.listCoupons = async (req, res) => {
+  const items = await Coupon.findAll({ order: [["createdAt", "DESC"]] });
+  res.json({ items });
+};
+
+exports.createCoupon = async (req, res) => {
+  const coupon = await Coupon.create(req.body);
+  res.status(201).json({ coupon });
+};
+
+exports.updateCoupon = async (req, res) => {
+  const coupon = await Coupon.findByPk(req.params.id);
+  if (!coupon) return res.status(404).json({ error: "No encontrado" });
+  Object.assign(coupon, req.body);
+  await coupon.save();
+  res.json({ coupon });
+};
+
+exports.deleteCoupon = async (req, res) => {
+  await Coupon.destroy({ where: { id: req.params.id } });
+  res.status(204).send();
 };
 
 // ---- Estadisticas basicas ----

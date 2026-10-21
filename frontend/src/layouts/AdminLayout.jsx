@@ -6,6 +6,7 @@ const LINKS = [
   { to: "/admin/packs", label: "Packs de entrenamiento" },
   { to: "/admin/contenido-gratis", label: "Contenido gratis" },
   { to: "/admin/compras", label: "Compras" },
+  { to: "/admin/cupones", label: "Cupones" },
   { to: "/admin/usuarios", label: "Usuarios / alumnos" },
   { to: "/admin/personalizados", label: "Personalizados" },
 ];

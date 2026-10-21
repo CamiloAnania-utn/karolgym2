@@ -29,6 +29,7 @@ import AdminDashboardPage from "./pages/admin/AdminDashboardPage";
 import AdminPacksPage from "./pages/admin/AdminPacksPage";
 import AdminFreeContentPage from "./pages/admin/AdminFreeContentPage";
 import AdminPurchasesPage from "./pages/admin/AdminPurchasesPage";
+import AdminCouponsPage from "./pages/admin/AdminCouponsPage";
 import AdminUsersPage from "./pages/admin/AdminUsersPage";
 import AdminPersonalizedPage from "./pages/admin/AdminPersonalizedPage";
 
@@ -87,6 +88,7 @@ export default function App() {
         <Route path="packs" element={<AdminPacksPage />} />
         <Route path="contenido-gratis" element={<AdminFreeContentPage />} />
         <Route path="compras" element={<AdminPurchasesPage />} />
+        <Route path="cupones" element={<AdminCouponsPage />} />
         <Route path="usuarios" element={<AdminUsersPage />} />
         <Route path="personalizados" element={<AdminPersonalizedPage />} />
       </Route>

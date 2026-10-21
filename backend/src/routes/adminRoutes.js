@@ -44,6 +44,12 @@ router.post("/usuarios/toggle-pack", ctrl.toggleUserPack);
 router.get("/personalizados", ctrl.listPersonalizedRequests);
 router.put("/personalizados/:id", ctrl.updatePersonalizedRequest);
 
+// Cupones
+router.get("/cupones", ctrl.listCoupons);
+router.post("/cupones", ctrl.createCoupon);
+router.put("/cupones/:id", ctrl.updateCoupon);
+router.delete("/cupones/:id", ctrl.deleteCoupon);
+
 // Pendientes (panel del dashboard)
 router.get("/pendientes", ctrl.getPendientes);
 
