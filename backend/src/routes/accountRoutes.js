@@ -13,5 +13,6 @@ router.delete("/favoritos/:id", ctrl.removeFavorite);
 router.get("/historial", ctrl.myHistory);
 router.post("/historial", ctrl.completeWorkout);
 router.get("/progreso", ctrl.progressSummary);
+router.get("/siguiente-rutina", ctrl.nextRoutine);
 
 module.exports = router;

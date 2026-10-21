@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import api from "../../api/client";
+import ActivityHeatmap from "../../components/ActivityHeatmap";
 
 export default function HistoryPage() {
   const [completed, setCompleted] = useState([]);
-  const [summary, setSummary] = useState({ totalCompleted: 0, weekStreak: 0 });
+  const [summary, setSummary] = useState({ totalCompleted: 0, weekStreak: 0, dailyActivity: [] });
 
   useEffect(() => {
     api.get("/cuenta/historial").then((res) => setCompleted(res.data.completed));
@@ -24,6 +25,8 @@ export default function HistoryPage() {
           <p className="text-sm text-cream-muted mt-1">semanas consecutivas</p>
         </div>
       </div>
+
+      <ActivityHeatmap dailyActivity={summary.dailyActivity} />
 
       <h3 className="font-display font-bold text-lg mb-3">Mirá todo lo que hiciste</h3>
       <div className="space-y-2">

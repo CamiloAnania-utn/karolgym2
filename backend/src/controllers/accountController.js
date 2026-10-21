@@ -1,5 +1,5 @@
 const { UserPack, SubPack, Pack, Routine, Favorite, FreeContent, CompletedWorkout, User, NotificationSetting } = require("../models");
-const { getUserProgressSummary } = require("../services/progressService");
+const { getUserProgressSummary, getNextSuggestedRoutine } = require("../services/progressService");
 
 exports.getProfile = async (req, res) => {
   const setting = await NotificationSetting.findOne({ where: { userId: req.user.id } });
@@ -102,4 +102,10 @@ exports.completeWorkout = async (req, res) => {
 exports.progressSummary = async (req, res) => {
   const summary = await getUserProgressSummary(req.user.id);
   res.json(summary);
+};
+
+// Siguiente rutina sugerida ("Segui donde dejaste"). Devuelve { routine } o { routine: null }.
+exports.nextRoutine = async (req, res) => {
+  const routine = await getNextSuggestedRoutine(req.user.id);
+  res.json({ routine });
 };

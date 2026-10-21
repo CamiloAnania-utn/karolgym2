@@ -1,20 +1,46 @@
 import { Link } from "react-router-dom";
 import { useEffect, useState } from "react";
 import api from "../api/client";
+import { useAuth } from "../context/AuthContext";
 import PackCard from "../components/PackCard";
 import FreeContentCard from "../components/FreeContentCard";
 
 export default function HomePage() {
+  const { user } = useAuth();
   const [packs, setPacks] = useState([]);
   const [freeContent, setFreeContent] = useState([]);
+  const [nextRoutine, setNextRoutine] = useState(null);
 
   useEffect(() => {
     api.get("/packs").then((res) => setPacks(res.data.packs.slice(0, 3)));
     api.get("/contenido-gratis").then((res) => setFreeContent(res.data.items.slice(0, 4)));
   }, []);
 
+  useEffect(() => {
+    if (!user) return;
+    api.get("/cuenta/siguiente-rutina").then((res) => setNextRoutine(res.data.routine)).catch(() => {});
+  }, [user]);
+
   return (
     <div>
+      {/* "Segui donde dejaste": solo para usuarios con packs activos y rutinas pendientes */}
+      {nextRoutine && (
+        <section className="section pt-8">
+          <div className="card p-6 flex flex-wrap items-center justify-between gap-4 border-coral/40">
+            <div>
+              <span className="badge border-coral/40 text-coral mb-2">Seguí donde dejaste</span>
+              <h2 className="font-display font-bold text-xl">{nextRoutine.title}</h2>
+              {nextRoutine.durationMinutes && (
+                <p className="text-sm text-cream-muted mt-1">{nextRoutine.durationMinutes} min</p>
+              )}
+            </div>
+            <Link to={`/rutinas/${nextRoutine.id}`} className="btn-primary shrink-0">
+              Continuar entrenamiento →
+            </Link>
+          </div>
+        </section>
+      )}
+
       {/* Hero: primero explicamos que es KAROLGYM, no pedimos login */}
       <section className="section pt-14 pb-16 lg:pt-24 lg:pb-24 grid lg:grid-cols-[1.1fr_0.9fr] gap-12 items-center">
         <div>
