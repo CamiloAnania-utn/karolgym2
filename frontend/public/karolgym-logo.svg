@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 150" role="img" aria-labelledby="title">
+  <title id="title">KAROLGYM</title>
+  <rect width="150" height="150" fill="#CBDCF5"/>
+  <g fill="none" stroke="#2A211D" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M60 34C57.5 49 53.5 64 49.5 79C46 92 43 105 41 116"/>
+    <path d="M89 34C88 49 83 62 72 71C65 77 57 79 49 80"/>
+    <path d="M48 80C60 80.5 71 87 76.5 97C80 103 81.5 108.5 82 113"/>
+    <path d="M42 78C47 80 52.5 81 58 82"/>
+    <path d="M41 116L40.5 110M41 116L45 112"/>
+  </g>
+</svg>
