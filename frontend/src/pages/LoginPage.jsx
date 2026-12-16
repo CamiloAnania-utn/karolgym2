@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import AuthShell from "../components/AuthShell";
+import Icon from "../components/Icon";
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -9,11 +11,10 @@ export default function LoginPage() {
   const [form, setForm] = useState({ email: "", password: "" });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-
   const redirectTo = location.state?.from || "/cuenta";
 
-  async function handleSubmit(e) {
-    e.preventDefault();
+  async function handleSubmit(event) {
+    event.preventDefault();
     setError("");
     setLoading(true);
     try {
@@ -27,43 +28,24 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="section py-14 lg:py-20 max-w-md mx-auto">
-      <h1 className="font-display font-extrabold text-3xl">Iniciar sesión</h1>
-      <p className="text-cream-muted mt-2">Entrá a tu cuenta de KAROLGYM.</p>
-
-      <form onSubmit={handleSubmit} className="mt-8 space-y-5">
+    <AuthShell eyebrow="Qué bueno verte de nuevo" title="Iniciar sesión" subtitle="Entrá a tu espacio para seguir entrenando y ver todo lo que avanzaste.">
+      <form onSubmit={handleSubmit} className="space-y-5">
         <div>
-          <label className="label">Email</label>
-          <input
-            type="email"
-            required
-            className="input"
-            value={form.email}
-            onChange={(e) => setForm({ ...form, email: e.target.value })}
-          />
+          <label className="label" htmlFor="login-email">Email</label>
+          <input id="login-email" type="email" autoComplete="email" required className="input" placeholder="tu@email.com" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} />
         </div>
         <div>
-          <label className="label">Contraseña</label>
-          <input
-            type="password"
-            required
-            className="input"
-            value={form.password}
-            onChange={(e) => setForm({ ...form, password: e.target.value })}
-          />
+          <label className="label" htmlFor="login-password">Contraseña</label>
+          <input id="login-password" type="password" autoComplete="current-password" required className="input" placeholder="Tu contraseña" value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} />
         </div>
-        {error && <p className="text-coral text-sm">{error}</p>}
+        {error && <p role="alert" className="rounded-xl bg-coral/10 p-3 text-sm font-semibold text-coral-dim">{error}</p>}
         <button type="submit" disabled={loading} className="btn-primary w-full">
-          {loading ? "Ingresando..." : "Ingresar"}
+          {loading ? "Ingresando..." : <>Ingresar <Icon name="arrow-right" size={18} /></>}
         </button>
       </form>
-
-      <p className="text-sm text-cream-muted mt-6">
-        ¿No tenés cuenta?{" "}
-        <Link to="/crear-cuenta" state={{ from: redirectTo }} className="text-coral font-semibold">
-          Creala acá
-        </Link>
+      <p className="mt-6 text-center text-sm text-cream-muted">
+        ¿Todavía no tenés cuenta? <Link to="/crear-cuenta" state={{ from: redirectTo }} className="font-bold text-coral">Creala acá</Link>
       </p>
-    </div>
+    </AuthShell>
   );
 }

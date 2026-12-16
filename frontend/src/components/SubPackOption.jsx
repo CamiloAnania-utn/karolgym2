@@ -1,21 +1,33 @@
 import { Link } from "react-router-dom";
 import PriceTag from "./PriceTag";
-import LevelBadge from "./LevelBadge";
+import Icon from "./Icon";
+import { getPackImage } from "../utils/images";
 
-export default function SubPackOption({ subPack }) {
+const LEVELS = { inicial: "Nivel inicial", intermedio: "Nivel intermedio", avanzado: "Nivel avanzado" };
+
+export default function SubPackOption({ subPack, pack, index = 0 }) {
   return (
     <Link
       to={`/sub-packs/${subPack.id}`}
-      className="card flex items-center justify-between gap-4 p-5 hover:border-coral/60 transition-colors"
+      className="card group flex items-center gap-4 p-3 transition-all hover:border-coral/30 hover:shadow-soft"
     >
-      <div>
-        <div className="flex items-center gap-2 mb-1">
-          <LevelBadge level={subPack.level} />
-          <span className="badge border-cream/20 text-cream-muted">{subPack.daysPerWeek} días/semana</span>
-        </div>
-        <h4 className="font-display font-bold text-lg">{subPack.name}</h4>
+      <img
+        src={getPackImage(pack || subPack.pack || {}, index)}
+        alt=""
+        className="h-[88px] w-[76px] shrink-0 rounded-2xl object-cover sm:h-24 sm:w-24"
+        loading="lazy"
+      />
+      <div className="min-w-0 flex-1 py-1">
+        <h3 className="truncate font-display text-base font-bold sm:text-lg">{subPack.name}</h3>
+        <p className="mt-1 flex items-center gap-1.5 text-xs text-cream-muted">
+          <Icon name="user" size={13} /> {LEVELS[subPack.level] || subPack.level}
+        </p>
+        <p className="mt-1 text-xs font-semibold text-cream/65">{subPack.daysPerWeek} días por semana</p>
+        <div className="mt-2 text-base"><PriceTag amount={subPack.price} /></div>
       </div>
-      <PriceTag amount={subPack.price} />
+      <span className="mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-coral/10 text-coral transition-transform group-hover:translate-x-0.5">
+        <Icon name="chevron-right" size={18} />
+      </span>
     </Link>
   );
 }

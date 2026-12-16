@@ -2,29 +2,68 @@ import { useEffect, useState } from "react";
 import api from "../api/client";
 import PackCard from "../components/PackCard";
 
+const FILTERS = ["Todos", "Full Body", "Fuerza", "Running"];
+
+function normalize(value) {
+  return value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+}
+
 export default function PacksCatalogPage() {
   const [packs, setPacks] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [filter, setFilter] = useState("Todos");
 
   useEffect(() => {
-    api.get("/packs").then((res) => setPacks(res.data.packs)).finally(() => setLoading(false));
+    api.get("/packs")
+      .then((res) => setPacks(res.data.packs))
+      .catch(() => setError("No pudimos cargar los packs. Intentá nuevamente."))
+      .finally(() => setLoading(false));
   }, []);
 
+  const visiblePacks = filter === "Todos"
+    ? packs
+    : packs.filter((pack) => normalize(JSON.stringify(pack)).includes(normalize(filter)));
+
   return (
-    <div className="section py-10 lg:py-14">
-      <h1 className="font-display font-extrabold text-3xl sm:text-4xl">Packs de entrenamiento</h1>
-      <p className="text-cream-muted mt-3 max-w-xl">
-        Elegí un pack y después la versión que se ajusta a tu nivel. El precio es por versión, no por el pack general.
-      </p>
+    <div className="section py-8 sm:py-12">
+      <header className="max-w-2xl">
+        <p className="mb-2 text-[10px] font-extrabold uppercase tracking-[0.2em] text-coral">Movete a tu manera</p>
+        <h1 className="page-title">Packs de entrenamiento</h1>
+        <p className="mt-3 text-sm leading-relaxed text-cream-muted sm:text-base">
+          Elegí tu objetivo y después la versión que mejor se adapte a tu nivel y tus días disponibles.
+        </p>
+      </header>
 
-      {loading && <p className="text-cream-muted mt-10">Cargando...</p>}
-
-      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6 mt-8">
-        {packs.map((pack) => (
-          <PackCard key={pack.id} pack={pack} />
+      <div className="no-scrollbar -mx-5 mt-7 flex gap-2 overflow-x-auto px-5 pb-2 sm:mx-0 sm:flex-wrap sm:px-0">
+        {FILTERS.map((item) => (
+          <button
+            key={item}
+            onClick={() => setFilter(item)}
+            aria-pressed={filter === item}
+            className={`shrink-0 rounded-full px-5 py-2.5 text-xs font-bold transition-colors ${
+              filter === item ? "bg-coral text-white shadow-sm" : "border border-ink-line bg-ink-surface text-cream-muted"
+            }`}
+          >
+            {item}
+          </button>
         ))}
       </div>
-      {!loading && packs.length === 0 && <p className="text-cream-muted mt-10">Todavía no hay packs publicados.</p>}
+
+      {loading && <div className="py-20 text-center text-sm text-cream-muted">Cargando packs...</div>}
+      {error && <div className="card mt-8 p-6 text-sm text-coral">{error}</div>}
+
+      {!loading && !error && (
+        <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {visiblePacks.map((pack, index) => <PackCard key={pack.id} pack={pack} index={index} />)}
+        </div>
+      )}
+      {!loading && !error && visiblePacks.length === 0 && (
+        <div className="card mt-8 p-10 text-center">
+          <p className="font-display text-lg font-bold">No encontramos packs en esta categoría.</p>
+          <button onClick={() => setFilter("Todos")} className="btn-secondary mt-5">Ver todos</button>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,7 +1,8 @@
-import { useState } from "react";
-import { Link, NavLink, Outlet } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import Logo from "../components/Logo";
+import Icon from "../components/Icon";
 
 const NAV_LINKS = [
   { to: "/gratis", label: "Contenido gratis" },
@@ -12,23 +13,33 @@ const NAV_LINKS = [
 export default function PublicLayout() {
   const { user, logout } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
+  const location = useLocation();
+
+  useEffect(() => setMenuOpen(false), [location.pathname]);
+
+  const mobileLinks = [
+    { to: "/", label: "Inicio", icon: "home", end: true },
+    { to: "/gratis", label: "Explorar", icon: "compass" },
+    { to: "/packs", label: "Packs", icon: "dumbbell" },
+    { to: user ? "/cuenta" : "/ingresar", label: "Mi espacio", icon: "user" },
+  ];
 
   return (
-    <div className="min-h-screen flex flex-col">
-      <header className="sticky top-0 z-40 bg-ink/95 backdrop-blur border-b border-ink-line">
-        <div className="section flex items-center justify-between h-16">
-          <Link to="/" onClick={() => setMenuOpen(false)}>
+    <div className="flex min-h-screen flex-col bg-ink">
+      <header className="sticky top-0 z-40 border-b border-ink-line/70 bg-ink/90 backdrop-blur-xl">
+        <div className="section flex h-[72px] items-center justify-between">
+          <Link to="/" aria-label="KAROLGYM, ir al inicio">
             <Logo />
           </Link>
 
-          <nav className="hidden md:flex items-center gap-8">
+          <nav className="hidden items-center gap-2 md:flex" aria-label="Navegación principal">
             {NAV_LINKS.map((link) => (
               <NavLink
                 key={link.to}
                 to={link.to}
                 className={({ isActive }) =>
-                  `text-sm font-semibold transition-colors ${
-                    isActive ? "text-coral" : "text-cream/80 hover:text-cream"
+                  `rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
+                    isActive ? "bg-coral/10 text-coral" : "text-cream/70 hover:text-coral"
                   }`
                 }
               >
@@ -37,102 +48,99 @@ export default function PublicLayout() {
             ))}
           </nav>
 
-          <div className="hidden md:flex items-center gap-3">
+          <div className="hidden items-center gap-2 md:flex">
             {user ? (
               <>
-                <Link to="/cuenta" className="btn-ghost">
-                  {user.name.split(" ")[0]}
+                {user.role === "admin" && <Link to="/admin" className="btn-ghost">Panel</Link>}
+                <Link to="/cuenta" className="btn-secondary !min-h-10 !px-4 !py-2">
+                  <Icon name="user" size={17} /> {user.name.split(" ")[0]}
                 </Link>
-                {user.role === "admin" && (
-                  <Link to="/admin" className="btn-secondary !px-4 !py-2">
-                    Panel
-                  </Link>
-                )}
-                <button onClick={logout} className="btn-ghost">
-                  Salir
+                <button onClick={logout} className="btn-ghost !px-3" aria-label="Cerrar sesión">
+                  <Icon name="logout" size={19} />
                 </button>
               </>
             ) : (
               <>
-                <Link to="/ingresar" className="btn-ghost">
-                  Iniciar sesión
-                </Link>
-                <Link to="/crear-cuenta" className="btn-primary !px-5 !py-2.5">
-                  Crear cuenta
-                </Link>
+                <Link to="/ingresar" className="btn-ghost">Iniciar sesión</Link>
+                <Link to="/crear-cuenta" className="btn-primary !min-h-10 !px-5 !py-2.5">Crear cuenta</Link>
               </>
             )}
           </div>
 
           <button
-            className="md:hidden w-10 h-10 flex items-center justify-center"
-            aria-label="Abrir menú"
-            onClick={() => setMenuOpen((v) => !v)}
+            className="flex h-11 w-11 items-center justify-center rounded-full border border-ink-line bg-ink-surface md:hidden"
+            aria-label={menuOpen ? "Cerrar menú" : "Abrir menú"}
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((value) => !value)}
           >
-            <div className="flex flex-col gap-1.5">
-              <span className={`block h-0.5 w-6 bg-cream transition-transform ${menuOpen ? "rotate-45 translate-y-2" : ""}`} />
-              <span className={`block h-0.5 w-6 bg-cream transition-opacity ${menuOpen ? "opacity-0" : ""}`} />
-              <span className={`block h-0.5 w-6 bg-cream transition-transform ${menuOpen ? "-rotate-45 -translate-y-2" : ""}`} />
-            </div>
+            <span className="relative block h-4 w-5">
+              <span className={`absolute left-0 top-0 h-0.5 w-5 bg-cream transition-transform ${menuOpen ? "translate-y-[7px] rotate-45" : ""}`} />
+              <span className={`absolute left-0 top-[7px] h-0.5 w-5 bg-cream transition-opacity ${menuOpen ? "opacity-0" : ""}`} />
+              <span className={`absolute left-0 top-[14px] h-0.5 w-5 bg-cream transition-transform ${menuOpen ? "-translate-y-[7px] -rotate-45" : ""}`} />
+            </span>
           </button>
         </div>
 
         {menuOpen && (
-          <div className="md:hidden border-t border-ink-line bg-ink">
-            <nav className="section py-4 flex flex-col gap-1">
+          <div className="section pb-5 md:hidden">
+            <nav className="card flex flex-col overflow-hidden p-2 shadow-float" aria-label="Menú móvil">
               {NAV_LINKS.map((link) => (
-                <NavLink
-                  key={link.to}
-                  to={link.to}
-                  onClick={() => setMenuOpen(false)}
-                  className={({ isActive }) =>
-                    `py-3 text-base font-semibold border-b border-ink-line/60 ${
-                      isActive ? "text-coral" : "text-cream/90"
-                    }`
-                  }
-                >
+                <NavLink key={link.to} to={link.to} className="rounded-2xl px-4 py-3.5 font-semibold hover:bg-coral/5 hover:text-coral">
                   {link.label}
                 </NavLink>
               ))}
-              {user ? (
-                <>
-                  <Link to="/cuenta" onClick={() => setMenuOpen(false)} className="py-3 text-base font-semibold border-b border-ink-line/60">
-                    Mi cuenta
-                  </Link>
-                  {user.role === "admin" && (
-                    <Link to="/admin" onClick={() => setMenuOpen(false)} className="py-3 text-base font-semibold border-b border-ink-line/60">
-                      Panel admin
-                    </Link>
-                  )}
-                  <button onClick={() => { logout(); setMenuOpen(false); }} className="py-3 text-base font-semibold text-left text-cream/70">
-                    Cerrar sesión
-                  </button>
-                </>
-              ) : (
-                <div className="flex gap-3 pt-4">
-                  <Link to="/ingresar" onClick={() => setMenuOpen(false)} className="btn-secondary flex-1">
-                    Ingresar
-                  </Link>
-                  <Link to="/crear-cuenta" onClick={() => setMenuOpen(false)} className="btn-primary flex-1">
-                    Crear cuenta
-                  </Link>
-                </div>
-              )}
+              <div className="mt-2 flex gap-2 border-t border-ink-line p-2 pt-4">
+                {user ? (
+                  <>
+                    <Link to="/cuenta" className="btn-secondary flex-1">Mi cuenta</Link>
+                    {user.role === "admin" && <Link to="/admin" className="btn-secondary flex-1">Admin</Link>}
+                    <button onClick={logout} className="btn-ghost" aria-label="Cerrar sesión"><Icon name="logout" /></button>
+                  </>
+                ) : (
+                  <>
+                    <Link to="/ingresar" className="btn-secondary flex-1">Ingresar</Link>
+                    <Link to="/crear-cuenta" className="btn-primary flex-1">Crear cuenta</Link>
+                  </>
+                )}
+              </div>
             </nav>
           </div>
         )}
       </header>
 
-      <main className="flex-1">
+      <main className="flex-1 pb-28 md:pb-0">
         <Outlet />
       </main>
 
-      <footer className="border-t border-ink-line">
-        <div className="section py-10 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-cream-muted">
-          <Logo className="text-base" />
+      <footer className="hidden border-t border-ink-line bg-ink-surface md:block">
+        <div className="section flex flex-col items-center justify-between gap-5 py-9 text-sm text-cream-muted sm:flex-row">
+          <Logo />
           <p>© {new Date().getFullYear()} KAROLGYM. Entrená a tu manera.</p>
+          <div className="flex gap-4">
+            <Link to="/gratis" className="hover:text-coral">Gratis</Link>
+            <Link to="/packs" className="hover:text-coral">Packs</Link>
+            <Link to="/personalizados" className="hover:text-coral">1:1</Link>
+          </div>
         </div>
       </footer>
+
+      <nav className="fixed inset-x-3 bottom-3 z-50 grid grid-cols-4 rounded-[24px] border border-white/70 bg-ink-surface/95 px-2 py-2 shadow-float backdrop-blur-xl md:hidden" aria-label="Navegación inferior">
+        {mobileLinks.map((item) => (
+          <NavLink
+            key={item.label}
+            to={item.to}
+            end={item.end}
+            className={({ isActive }) =>
+              `flex min-h-[54px] flex-col items-center justify-center gap-1 rounded-[18px] text-[10px] font-bold transition-colors ${
+                isActive ? "bg-coral/10 text-coral" : "text-cream-muted"
+              }`
+            }
+          >
+            <Icon name={item.icon} size={21} />
+            <span>{item.label}</span>
+          </NavLink>
+        ))}
+      </nav>
     </div>
   );
 }

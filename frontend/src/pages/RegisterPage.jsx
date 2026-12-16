@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import AuthShell from "../components/AuthShell";
+import Icon from "../components/Icon";
 
 export default function RegisterPage() {
   const { register } = useAuth();
@@ -9,11 +11,10 @@ export default function RegisterPage() {
   const [form, setForm] = useState({ name: "", email: "", password: "" });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-
   const redirectTo = location.state?.from || "/cuenta";
 
-  async function handleSubmit(e) {
-    e.preventDefault();
+  async function handleSubmit(event) {
+    event.preventDefault();
     setError("");
     setLoading(true);
     try {
@@ -27,53 +28,28 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="section py-14 lg:py-20 max-w-md mx-auto">
-      <h1 className="font-display font-extrabold text-3xl">Crear cuenta</h1>
-      <p className="text-cream-muted mt-2">Se crea en segundos. Después elegís qué entrenar.</p>
-
-      <form onSubmit={handleSubmit} className="mt-8 space-y-5">
+    <AuthShell eyebrow="Tu primer paso" title="Crear cuenta" subtitle="Se crea en segundos. Después podés explorar, elegir tu pack y guardar cada avance.">
+      <form onSubmit={handleSubmit} className="space-y-5">
         <div>
-          <label className="label">Nombre</label>
-          <input
-            required
-            className="input"
-            value={form.name}
-            onChange={(e) => setForm({ ...form, name: e.target.value })}
-          />
+          <label className="label" htmlFor="register-name">Nombre</label>
+          <input id="register-name" autoComplete="name" required className="input" placeholder="¿Cómo te llamás?" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
         </div>
         <div>
-          <label className="label">Email</label>
-          <input
-            type="email"
-            required
-            className="input"
-            value={form.email}
-            onChange={(e) => setForm({ ...form, email: e.target.value })}
-          />
+          <label className="label" htmlFor="register-email">Email</label>
+          <input id="register-email" type="email" autoComplete="email" required className="input" placeholder="tu@email.com" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} />
         </div>
         <div>
-          <label className="label">Contraseña</label>
-          <input
-            type="password"
-            required
-            minLength={6}
-            className="input"
-            value={form.password}
-            onChange={(e) => setForm({ ...form, password: e.target.value })}
-          />
+          <label className="label" htmlFor="register-password">Contraseña</label>
+          <input id="register-password" type="password" autoComplete="new-password" required minLength={6} className="input" placeholder="Mínimo 6 caracteres" value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} />
         </div>
-        {error && <p className="text-coral text-sm">{error}</p>}
+        {error && <p role="alert" className="rounded-xl bg-coral/10 p-3 text-sm font-semibold text-coral-dim">{error}</p>}
         <button type="submit" disabled={loading} className="btn-primary w-full">
-          {loading ? "Creando cuenta..." : "Crear cuenta"}
+          {loading ? "Creando cuenta..." : <>Crear mi cuenta <Icon name="arrow-right" size={18} /></>}
         </button>
       </form>
-
-      <p className="text-sm text-cream-muted mt-6">
-        ¿Ya tenés cuenta?{" "}
-        <Link to="/ingresar" state={{ from: redirectTo }} className="text-coral font-semibold">
-          Iniciá sesión
-        </Link>
+      <p className="mt-6 text-center text-sm text-cream-muted">
+        ¿Ya tenés cuenta? <Link to="/ingresar" state={{ from: redirectTo }} className="font-bold text-coral">Iniciá sesión</Link>
       </p>
-    </div>
+    </AuthShell>
   );
 }

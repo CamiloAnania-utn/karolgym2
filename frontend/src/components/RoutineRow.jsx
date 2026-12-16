@@ -1,32 +1,31 @@
 import { Link } from "react-router-dom";
+import Icon from "./Icon";
 
 export default function RoutineRow({ routine, locked }) {
-  // isPreview = "Dia 1 gratis": el backend solo lo envia cuando el usuario no es
-  // dueno del pack; se muestra sin candado y con badge de vista previa.
   const isPreview = !!routine.isPreview;
   const isLocked = locked && !isPreview;
 
   return (
     <Link
       to={isLocked ? "#" : `/rutinas/${routine.id}`}
-      onClick={(e) => isLocked && e.preventDefault()}
-      className={`card flex items-center justify-between gap-4 p-4 transition-colors ${
-        isLocked ? "opacity-60 cursor-not-allowed" : "hover:border-coral/60"
+      onClick={(event) => isLocked && event.preventDefault()}
+      aria-disabled={isLocked}
+      className={`card flex items-center gap-3 p-4 transition-all ${
+        isLocked ? "cursor-not-allowed opacity-60" : "group hover:border-coral/30 hover:shadow-soft"
       }`}
     >
-      <div className="flex items-center gap-4">
-        <div className="w-10 h-10 shrink-0 flex items-center justify-center border border-ink-line text-coral font-display font-bold">
-          {isLocked ? "🔒" : "▶"}
-        </div>
-        <div>
-          <h4 className="font-display font-bold">{routine.title}</h4>
-          <p className="text-xs text-cream-muted">
-            {routine.durationMinutes ? `${routine.durationMinutes} min` : ""}
-            {routine.equipment ? ` · ${routine.equipment}` : ""}
-          </p>
-        </div>
+      <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${isLocked ? "bg-ink-raised text-cream-muted" : "bg-coral/10 text-coral"}`}>
+        <Icon name={isLocked ? "lock" : "play"} size={19} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <h3 className="truncate font-display text-base font-bold">{routine.title}</h3>
+        <p className="mt-1 truncate text-xs text-cream-muted">
+          {routine.durationMinutes ? `${routine.durationMinutes} min` : "Rutina en video"}
+          {routine.equipment ? ` · ${routine.equipment}` : ""}
+        </p>
+        {isPreview && <span className="mt-2 inline-flex text-[10px] font-extrabold uppercase tracking-wide text-coral">Vista previa gratis</span>}
       </div>
-      {isPreview && <span className="badge border-coral/40 text-coral shrink-0">Vista previa gratis</span>}
+      {!isLocked && <Icon name="chevron-right" size={18} className="shrink-0 text-cream-muted transition-transform group-hover:translate-x-0.5 group-hover:text-coral" />}
     </Link>
   );
 }

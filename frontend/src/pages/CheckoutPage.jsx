@@ -187,7 +187,7 @@ export default function CheckoutPage() {
         <div className="card p-6 mt-8">
           <p className="font-display font-bold mb-4">Datos para transferir</p>
           <div className="space-y-3">
-            <div className="flex items-center justify-between bg-ink-raised px-4 py-3">
+            <div className="flex items-center justify-between rounded-2xl bg-ink-raised px-4 py-3">
               <div>
                 <p className="text-xs text-cream-muted">Alias</p>
                 <p className="font-semibold">{ALIAS}</p>
@@ -196,7 +196,7 @@ export default function CheckoutPage() {
                 {copied === "alias" ? "¡Copiado!" : "Copiar"}
               </button>
             </div>
-            <div className="flex items-center justify-between bg-ink-raised px-4 py-3">
+            <div className="flex items-center justify-between rounded-2xl bg-ink-raised px-4 py-3">
               <div>
                 <p className="text-xs text-cream-muted">Monto</p>
                 <p className="font-semibold">

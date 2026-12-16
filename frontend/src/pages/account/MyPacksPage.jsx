@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import api from "../../api/client";
 import LevelBadge from "../../components/LevelBadge";
+import Icon from "../../components/Icon";
+import { getPackImage } from "../../utils/images";
 
 export default function MyPacksPage() {
   const [activePacks, setActivePacks] = useState([]);
@@ -11,32 +13,43 @@ export default function MyPacksPage() {
     api.get("/cuenta/packs-activos").then((res) => setActivePacks(res.data.activePacks)).finally(() => setLoading(false));
   }, []);
 
-  if (loading) return <p className="text-cream-muted">Cargando...</p>;
-
-  if (activePacks.length === 0) {
-    return (
-      <div className="card p-8 text-center">
-        <p className="mb-4">Todavía no tenés packs activos.</p>
-        <Link to="/packs" className="btn-primary">Ver packs</Link>
-      </div>
-    );
-  }
-
   return (
-    <div className="space-y-6">
-      {activePacks.map((up) => (
-        <div key={up.id} className="card p-5">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs text-cream-muted uppercase">{up.subPack.pack.name}</p>
-              <h3 className="font-display font-bold text-lg flex items-center gap-2">
-                {up.subPack.name} <LevelBadge level={up.subPack.level} />
-              </h3>
-            </div>
-            <Link to={`/sub-packs/${up.subPack.id}`} className="btn-secondary !px-4 !py-2">Ver rutinas</Link>
-          </div>
+    <div>
+      <header className="mb-7">
+        <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-coral">Tu biblioteca</p>
+        <h1 className="mt-1 page-title">Mis packs</h1>
+        <p className="mt-2 text-sm text-cream-muted">Todo lo que tenés disponible para entrenar a tu ritmo.</p>
+      </header>
+      {loading && <p className="py-10 text-center text-sm text-cream-muted">Cargando tus packs...</p>}
+      {!loading && activePacks.length === 0 && (
+        <div className="card p-8 text-center sm:p-12">
+          <span className="icon-chip mx-auto mb-4"><Icon name="pack" /></span>
+          <h2 className="font-display text-xl font-bold">Todavía no tenés packs activos</h2>
+          <p className="mx-auto mt-2 max-w-sm text-sm text-cream-muted">Encontrá un programa que se adapte a tu nivel y a tus días disponibles.</p>
+          <Link to="/packs" className="btn-primary mt-6">Explorar packs</Link>
         </div>
-      ))}
+      )}
+      <div className="grid gap-4 sm:grid-cols-2">
+        {activePacks.map((userPack, index) => (
+          <Link key={userPack.id} to={`/sub-packs/${userPack.subPack.id}`} className="card group overflow-hidden transition hover:shadow-soft">
+            <div className="relative h-36 overflow-hidden">
+              <img src={getPackImage(userPack.subPack.pack, index)} alt={userPack.subPack.pack.name} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+              <div className="absolute inset-0 bg-gradient-to-t from-cocoa/65 to-transparent" />
+              <p className="absolute bottom-4 left-4 font-display text-xl font-bold text-white">{userPack.subPack.pack.name}</p>
+            </div>
+            <div className="p-5">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h2 className="font-display text-lg font-bold">{userPack.subPack.name}</h2>
+                  <p className="mt-1 text-xs text-cream-muted">{userPack.subPack.routines?.length || 0} rutinas disponibles</p>
+                </div>
+                <LevelBadge level={userPack.subPack.level} />
+              </div>
+              <span className="mt-4 flex items-center gap-1 text-xs font-bold text-coral">Ver rutinas <Icon name="arrow-right" size={15} /></span>
+            </div>
+          </Link>
+        ))}
+      </div>
     </div>
   );
 }

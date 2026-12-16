@@ -5,36 +5,44 @@ export default {
     extend: {
       colors: {
         ink: {
-          DEFAULT: "#15110E", // fondo base, negro calido (no negro puro)
-          surface: "#1F1A16",
-          raised: "#2A231D",
-          line: "#3A312A",
+          DEFAULT: "#F8F3EC",
+          surface: "#FFFCF8",
+          raised: "#F1E6DA",
+          line: "#E8DACB",
         },
         coral: {
-          DEFAULT: "#FF5A36", // acento primario de marca (🧡)
-          soft: "#FF7A5C",
-          dim: "#C94526",
+          DEFAULT: "#F15A29",
+          soft: "#FF8154",
+          dim: "#CE4318",
         },
         gold: {
-          DEFAULT: "#F5B942", // acento secundario, precios / highlights
+          DEFAULT: "#9A5B24",
         },
         moss: {
-          DEFAULT: "#8FD14F", // estados activos / confirmaciones, tono apagado (no verde acido)
+          DEFAULT: "#527A52",
         },
         cream: {
-          DEFAULT: "#F7F3EE", // texto principal sobre fondo oscuro
-          muted: "#BBAFA1",
+          DEFAULT: "#382820",
+          muted: "#89766A",
         },
+        peach: "#F4C7A7",
+        cocoa: "#35231C",
       },
       fontFamily: {
         display: ["'Bricolage Grotesque'", "sans-serif"],
         body: ["Manrope", "sans-serif"],
       },
       borderRadius: {
-        none: "0px",
-        sm: "2px",
-        DEFAULT: "4px",
-        lg: "6px",
+        sm: "10px",
+        DEFAULT: "14px",
+        lg: "20px",
+        xl: "28px",
+        "2xl": "34px",
+      },
+      boxShadow: {
+        soft: "0 12px 40px rgba(77, 48, 31, 0.08)",
+        card: "0 5px 20px rgba(77, 48, 31, 0.06)",
+        float: "0 16px 45px rgba(64, 38, 24, 0.16)",
       },
     },
   },

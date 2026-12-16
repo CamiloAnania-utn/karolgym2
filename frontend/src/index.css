@@ -5,46 +5,77 @@
 @layer base {
   html {
     scroll-behavior: smooth;
+    background: #f8f3ec;
   }
   body {
-    @apply bg-ink text-cream;
+    @apply bg-ink text-cream font-body antialiased;
+    min-width: 320px;
   }
   h1, h2, h3, h4 {
-    @apply font-display;
+    @apply font-display tracking-tight;
+  }
+  button, a, input, select, textarea {
+    -webkit-tap-highlight-color: transparent;
+  }
+  button, a {
+    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral focus-visible:ring-offset-2 focus-visible:ring-offset-ink;
   }
   ::selection {
-    @apply bg-coral text-ink;
+    background-color: #f4c7a7;
+    color: #35231c;
   }
 }
 
 @layer components {
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 bg-coral text-ink font-body font-bold
-           px-6 py-3 text-sm tracking-tight hover:bg-coral-soft transition-colors
-           disabled:opacity-50 disabled:pointer-events-none;
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-coral px-6 py-3
+           font-body text-sm font-bold text-ink shadow-sm transition-all hover:bg-coral-dim
+           active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50;
   }
   .btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 border border-cream/30 text-cream font-body font-semibold
-           px-6 py-3 text-sm hover:border-cream hover:bg-cream/5 transition-colors;
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-ink-line
+           bg-ink-surface px-6 py-3 font-body text-sm font-bold text-cream transition-all
+           hover:border-coral/40 hover:bg-coral/5 active:scale-[0.98];
   }
   .btn-ghost {
-    @apply inline-flex items-center justify-center gap-2 text-cream/80 font-body font-semibold
-           px-4 py-2 text-sm hover:text-cream transition-colors;
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 font-body text-sm
+           font-semibold text-cream/75 transition-colors hover:bg-coral/5 hover:text-coral;
   }
   .card {
-    @apply bg-ink-surface border border-ink-line rounded-lg;
+    @apply rounded-[22px] border border-ink-line bg-ink-surface shadow-card;
   }
   .input {
-    @apply w-full bg-ink-surface border border-ink-line px-4 py-3 text-cream placeholder:text-cream-muted
-           focus:outline-none focus:border-coral transition-colors;
+    @apply w-full rounded-2xl border border-ink-line bg-white/70 px-4 py-3.5 text-cream
+           placeholder:text-cream-muted/70 transition-colors focus:border-coral focus:bg-white
+           focus:outline-none focus:ring-2 focus:ring-coral/10;
   }
   .label {
-    @apply block text-sm font-semibold text-cream-muted mb-2;
+    @apply mb-2 block text-sm font-bold text-cream/80;
   }
   .section {
-    @apply px-5 sm:px-8 lg:px-16;
+    @apply mx-auto w-full max-w-[1440px] px-5 sm:px-8 lg:px-12;
   }
   .badge {
-    @apply inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold border;
+    @apply inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold;
+  }
+  .icon-chip {
+    @apply flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-coral/10 text-coral;
+  }
+  .page-title {
+    @apply font-display text-3xl font-extrabold leading-tight sm:text-4xl;
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
   }
 }
