@@ -78,7 +78,7 @@ export default function ProfilePage() {
           <div>
             <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-coral">Mi espacio</p>
             <h1 className="mt-1 font-display text-3xl font-extrabold sm:text-4xl">Hola {firstName} <span aria-hidden="true">👋</span></h1>
-            <p className="mt-2 text-sm text-cream-muted">Hoy es un buen día para hacer algo por vos.</p>
+            <p className="detail-text mt-1 text-cream-muted">Hoy es un buen día para hacer algo por vos.</p>
           </div>
           <img src={profile?.avatarUrl || PROFILE_IMAGE} alt={profile?.name || "Tu perfil"} className="h-16 w-16 rounded-full border-4 border-white/70 object-cover shadow-sm sm:h-20 sm:w-20" />
         </div>

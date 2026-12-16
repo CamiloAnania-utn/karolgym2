@@ -29,7 +29,9 @@ export default {
         cocoa: "#35231C",
       },
       fontFamily: {
-        display: ["'Bricolage Grotesque'", "sans-serif"],
+        display: ["'Bebas Neue'", "sans-serif"],
+        subtitle: ["Montserrat", "sans-serif"],
+        signature: ["'Brittany Signature'", "Allura", "cursive"],
         body: ["Manrope", "sans-serif"],
       },
       borderRadius: {

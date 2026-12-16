@@ -5,14 +5,19 @@
 @layer base {
   html {
     scroll-behavior: smooth;
+    scroll-padding-top: 72px;
     background: #f8f3ec;
   }
   body {
     @apply bg-ink text-cream font-body antialiased;
     min-width: 320px;
   }
-  h1, h2, h3, h4 {
-    @apply font-display tracking-tight;
+  h1, h2 {
+    @apply font-display tracking-normal;
+  }
+  h3, h4 {
+    @apply font-bold tracking-tight;
+    font-family: Montserrat, sans-serif;
   }
   button, a, input, select, textarea {
     -webkit-tap-highlight-color: transparent;
@@ -62,7 +67,11 @@
     @apply flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-coral/10 text-coral;
   }
   .page-title {
-    @apply font-display text-3xl font-extrabold leading-tight sm:text-4xl;
+    @apply font-display text-4xl font-normal leading-none tracking-wide sm:text-5xl;
+  }
+  .detail-text {
+    @apply text-2xl leading-normal;
+    font-family: "Brittany Signature", Allura, cursive;
   }
   .no-scrollbar {
     scrollbar-width: none;
@@ -72,8 +81,58 @@
   }
 }
 
+/* Entrada de portada y aparición progresiva al hacer scroll. */
+@keyframes hero-image-enter {
+  from { opacity: 0.65; transform: scale(1.08); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes hero-copy-enter {
+  from { opacity: 0; transform: translate3d(0, 24px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+.home-hero-image {
+  animation: hero-image-enter 1.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform;
+}
+.hero-copy {
+  animation: hero-copy-enter 0.9s 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+[data-reveal] {
+  opacity: 0;
+  transform: translate3d(0, 52px, 0);
+  transition: opacity 0.8s ease, transform 0.95s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+[data-reveal].is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  will-change: auto;
+}
+
+/* Jerarquía tipográfica: títulos en Bebas Neue y subtítulos en Montserrat Bold.
+   Los selectores con [class] también normalizan los headings que tienen utilidades. */
+h1, h1[class], h2, h2[class] {
+  font-family: "Bebas Neue", sans-serif;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+}
+h3, h3[class], h4, h4[class] {
+  font-family: Montserrat, sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
+  [data-reveal] {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .home-hero-image, .hero-copy {
+    animation: none;
+    will-change: auto;
+  }
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;

@@ -52,7 +52,7 @@ export default function WalksPage() {
   return (
     <div className="space-y-8">
       <header>
-        <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-coral">Salí, respirá, movete</p>
+        <p className="detail-text text-coral">Salí, respirá, movete</p>
         <h1 className="mt-1 page-title">Caminatas</h1>
         <p className="mt-2 text-sm text-cream-muted">Registrá tu tiempo y llevá un historial de tus recorridos.</p>
       </header>

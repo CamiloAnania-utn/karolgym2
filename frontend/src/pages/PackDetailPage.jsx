@@ -31,7 +31,7 @@ export default function PackDetailPage() {
         <img src={getPackImage(pack)} alt={pack.name} className="h-full w-full object-cover" />
         <div className="absolute inset-0 bg-gradient-to-t from-cocoa/90 via-cocoa/15 to-transparent" />
         <div className="absolute inset-x-0 bottom-0 p-6 text-white sm:p-9">
-          <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.2em] text-white/75">Fuerza · Constancia · Bienestar</p>
+          <p className="detail-text mb-1 text-white/85">Fuerza · Constancia · Bienestar</p>
           <h1 className="font-display text-4xl font-extrabold sm:text-5xl">{pack.name}</h1>
         </div>
       </div>

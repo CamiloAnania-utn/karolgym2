@@ -32,28 +32,55 @@ export default function HomePage() {
     api.get("/cuenta/siguiente-rutina").then((res) => setNextRoutine(res.data.routine)).catch(() => {});
   }, [user]);
 
+  useEffect(() => {
+    const elements = document.querySelectorAll("[data-reveal]");
+    if (!("IntersectionObserver" in window)) {
+      elements.forEach((element) => element.classList.add("is-visible"));
+      return undefined;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("is-visible");
+            observer.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.12, rootMargin: "0px 0px -6% 0px" }
+    );
+    elements.forEach((element) => observer.observe(element));
+    return () => observer.disconnect();
+  }, [packs, freeContent, nextRoutine]);
+
   return (
     <div className="overflow-hidden">
-      <section className="section pt-4 sm:pt-6">
-        <div className="relative min-h-[510px] overflow-hidden rounded-b-[36px] rounded-t-[26px] bg-cocoa sm:min-h-[580px] sm:rounded-[38px]">
-          <img src={HERO_IMAGE} alt="Mujer entrenando al aire libre" className="absolute inset-0 h-full w-full object-cover object-center" />
-          <div className="absolute inset-0 bg-gradient-to-t from-cocoa via-cocoa/30 to-cocoa/5" />
-          <div className="absolute -right-16 top-16 h-56 w-56 rounded-full bg-peach/25 blur-3xl" />
-          <div className="absolute inset-x-0 bottom-0 p-7 pb-16 text-white sm:p-12 sm:pb-20 lg:p-16">
-            <p className="mb-4 text-[11px] font-bold uppercase tracking-[0.28em] text-white/80">Entrená · Movete · Sentite bien</p>
-            <h1 className="max-w-2xl font-display text-[42px] font-semibold leading-[1.02] sm:text-6xl lg:text-7xl">
-              Tu mejor versión también se entrena.
-            </h1>
-            <p className="mt-5 max-w-lg text-sm leading-relaxed text-white/80 sm:text-base">
-              Un espacio para moverte a tu ritmo, con rutinas pensadas para vos y acompañamiento de verdad.
-            </p>
-            <Link to="/packs" className="mt-7 inline-flex items-center gap-2 rounded-full bg-coral px-6 py-3.5 text-sm font-bold text-white shadow-lg transition hover:bg-coral-dim">
-              Empezar hoy <Icon name="arrow-right" size={18} />
-            </Link>
-          </div>
-        </div>
+      <section className="relative h-[calc(100svh-72px)] min-h-[480px] w-full overflow-hidden bg-cocoa" aria-labelledby="home-hero-title">
+        <img
+          src={HERO_IMAGE}
+          alt="Persona entrenando al aire libre"
+          className="home-hero-image absolute inset-0 h-full w-full object-cover object-center"
+          fetchPriority="high"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-cocoa/95 via-cocoa/25 to-cocoa/45" />
+        <div className="absolute -right-16 top-16 h-56 w-56 rounded-full bg-peach/20 blur-3xl" />
 
-        <div className="relative z-10 mx-auto -mt-9 grid max-w-4xl grid-cols-3 gap-2 px-2 sm:-mt-12 sm:gap-4 sm:px-6">
+        <p className="hero-copy detail-text absolute inset-x-5 top-7 text-center text-3xl text-white/90 sm:top-10 sm:text-4xl">
+          Entrená · Movete · Sentite bien
+        </p>
+
+        <div className="hero-copy absolute inset-x-0 bottom-0 px-5 pb-28 text-center text-white sm:px-10 md:pb-14">
+          <h1 id="home-hero-title" className="mx-auto max-w-5xl font-display text-5xl leading-[0.95] sm:text-7xl lg:text-8xl">
+            Tu mejor versión también se entrena.
+          </h1>
+          <Link to="/packs" className="mt-6 inline-flex items-center gap-2 rounded-full bg-coral px-7 py-3.5 text-sm font-bold text-white shadow-lg transition hover:bg-coral-dim">
+            Empezar hoy <Icon name="arrow-right" size={18} />
+          </Link>
+        </div>
+      </section>
+
+      <section className="section py-6 sm:py-10" data-reveal>
+        <div className="mx-auto grid max-w-4xl grid-cols-3 gap-2 sm:gap-4">
           {SHORTCUTS.map((item) => (
             <Link key={item.to} to={item.to} className="card flex min-h-[132px] flex-col items-center justify-center p-3 text-center transition-all hover:-translate-y-1 hover:shadow-soft sm:min-h-[150px] sm:p-5">
               <span className="icon-chip mb-3 bg-[#F8E4D4]"><Icon name={item.icon} size={22} /></span>
@@ -65,7 +92,7 @@ export default function HomePage() {
       </section>
 
       {nextRoutine && (
-        <section className="section pt-10">
+        <section className="section pt-6" data-reveal>
           <div className="card flex flex-col gap-5 overflow-hidden bg-[#F4E4D5] p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
             <div className="flex items-center gap-4">
               <span className="icon-chip h-14 w-14 rounded-full bg-coral text-white"><Icon name="play" size={23} /></span>
@@ -81,7 +108,7 @@ export default function HomePage() {
       )}
 
       {freeContent.length > 0 && (
-        <section className="section py-14 sm:py-20">
+        <section className="section py-14 sm:py-20" data-reveal>
           <div className="mb-7 flex items-end justify-between gap-4">
             <div>
               <p className="mb-2 text-[10px] font-extrabold uppercase tracking-[0.2em] text-coral">Para conocer cómo entrenamos</p>
@@ -97,7 +124,7 @@ export default function HomePage() {
       )}
 
       {packs.length > 0 && (
-        <section className="bg-ink-surface py-14 sm:py-20">
+        <section className="bg-ink-surface py-14 sm:py-20" data-reveal>
           <div className="section">
             <div className="mb-7 flex items-end justify-between gap-4">
               <div>
@@ -115,7 +142,7 @@ export default function HomePage() {
         </section>
       )}
 
-      <section className="section py-14 sm:py-20">
+      <section className="section py-14 sm:py-20" data-reveal>
         <div className="relative overflow-hidden rounded-[30px] bg-[#F2C6A7] p-7 sm:p-12">
           <div className="absolute -right-12 -top-16 h-56 w-56 rounded-full border-[35px] border-white/20" />
           <div className="relative max-w-xl">

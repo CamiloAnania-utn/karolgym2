@@ -124,7 +124,7 @@ export default function PublicLayout() {
         </div>
       </footer>
 
-      <nav className="fixed inset-x-3 bottom-3 z-50 grid grid-cols-4 rounded-[24px] border border-white/70 bg-ink-surface/95 px-2 py-2 shadow-float backdrop-blur-xl md:hidden" aria-label="Navegación inferior">
+      <nav className="fixed inset-x-0 bottom-0 z-50 grid w-full grid-cols-4 border-x-0 border-b-0 border-t border-ink-line bg-ink-surface/95 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 shadow-float backdrop-blur-xl md:hidden" aria-label="Navegación inferior">
         {mobileLinks.map((item) => (
           <NavLink
             key={item.label}
