@@ -1,5 +1,7 @@
 # 🧡 KAROLGYM
 
+validar que order sea único por subpack al guardar
+
 App de entrenamiento personal: contenido gratuito, packs de entrenamiento pagos, cuenta de usuario
 con calendario/favoritos/historial, caminatas con cronómetro, checks de comunidad, planes
 personalizados 1:1, y un panel de administración completo.

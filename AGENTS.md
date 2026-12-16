@@ -1,0 +1,286 @@
+# KAROLGYM — Guía del proyecto
+
+## Qué representa la app
+
+KAROLGYM es una plataforma digital de entrenamiento personal orientada a acompañar a las usuarias en su rutina, progreso y relación con la entrenadora. Centraliza contenido gratuito, packs de entrenamiento pagos, rutinas en video, seguimiento de actividad, caminatas, checks de comunidad y solicitudes de planes personalizados. También incluye un panel administrativo para gestionar contenido, alumnas, compras y cupones.
+
+Desde el punto de vista técnico, es una **aplicación web responsive (SPA) preparada para usarse desde el navegador del celular**, además de tablets y escritorio. No es una aplicación móvil nativa ni está construida con React Native, Flutter, Swift o Kotlin. La experiencia móvil se apoya en navegación adaptable, reproducción de video, cronómetro de caminatas, historial y acceso a las rutinas desde cualquier lugar.
+
+Su modelo de negocio combina contenido abierto para captar usuarias, productos de entrenamiento comprables por niveles y una propuesta personalizada 1:1. Las transferencias se confirman manualmente desde administración; Mercado Pago todavía es una integración pendiente.
+
+## Tecnologías utilizadas
+
+### Frontend
+
+- **React 18** y **React DOM** para la interfaz.
+- **React Router 6** para las rutas públicas, privadas y administrativas.
+- **Vite 5** como servidor de desarrollo y generador del build.
+- **Axios** para consumir la API REST.
+- **Tailwind CSS 3**, PostCSS y Autoprefixer para los estilos.
+- JavaScript y JSX con módulos ES; no utiliza TypeScript.
+- JWT persistido en `localStorage` bajo la clave `karolgym_token`.
+
+### Backend
+
+- **Node.js 18+** y **Express 4** para la API REST.
+- **Sequelize 6** como ORM y **sequelize-cli** para migraciones.
+- **PostgreSQL 14+** como base de datos relacional.
+- **JSON Web Token** para autenticación y **bcryptjs** para hash de contraseñas.
+- **CORS**, **dotenv** y **Multer** (instalado, pero la carga de archivos aún no está implementada).
+- CommonJS en todo el backend.
+
+## Arquitectura general
+
+```text
+Navegador web responsive
+        |
+        v
+React + Vite + Tailwind  ---- Axios + JWT ---->  Express REST API
+                                                       |
+                                                       v
+                                              Controladores y servicios
+                                                       |
+                                                       v
+                                               Sequelize ORM
+                                                       |
+                                                       v
+                                                  PostgreSQL
+```
+
+El proyecto es un monorepo simple sin gestor de workspaces: frontend y backend tienen sus propios `package.json`, dependencias y variables de entorno.
+
+```text
+karolgym/
+├── backend/
+│   ├── migrations/              # Esquema y cambios versionados de PostgreSQL
+│   ├── src/
+│   │   ├── config/              # Conexión Sequelize y configuración de CLI
+│   │   ├── controllers/         # Lógica HTTP de cada recurso
+│   │   ├── middleware/auth.js   # Autenticación y autorización
+│   │   ├── models/              # Modelos y asociaciones Sequelize
+│   │   ├── routes/              # Definición de endpoints
+│   │   ├── seed/                # Datos demo destructivos para desarrollo
+│   │   ├── services/            # Precios/cupones y progreso
+│   │   └── server.js            # Entrada de Express y montaje de rutas
+│   ├── .env.example
+│   └── MIGRATIONS.md
+├── frontend/
+│   ├── src/
+│   │   ├── api/client.js        # Axios, URL base y token Bearer
+│   │   ├── components/          # Cards, video, badges y guards
+│   │   ├── context/             # Sesión mediante AuthContext
+│   │   ├── layouts/             # Layouts público, cuenta y admin
+│   │   ├── pages/               # Páginas públicas y de compra
+│   │   ├── pages/account/       # Perfil, packs, progreso y actividad
+│   │   ├── pages/admin/         # Panel de administración
+│   │   ├── App.jsx              # Mapa de rutas del cliente
+│   │   └── index.css            # Tailwind y clases compartidas
+│   ├── tailwind.config.js       # Identidad visual responsive
+│   └── vite.config.js           # Puerto 5173 y proxy a la API
+└── README.md
+```
+
+### Flujo de una solicitud
+
+1. Una página React ejecuta una llamada mediante `frontend/src/api/client.js`.
+2. El interceptor de Axios agrega `Authorization: Bearer <token>` si existe sesión.
+3. Express recibe la solicitud bajo `/api` y la deriva al router correspondiente.
+4. Los middlewares validan el JWT, adjuntan el usuario o exigen rol administrador.
+5. El controlador aplica reglas de negocio, usa modelos/servicios y devuelve JSON.
+6. Sequelize ejecuta las operaciones sobre PostgreSQL.
+
+## Modelo de dominio
+
+- **User**: cuenta de usuaria o administradora; guarda autenticación, rol y perfil.
+- **Pack**: agrupador general de un programa; no tiene precio propio.
+- **SubPack**: versión comprable del pack. Define precio, nivel, días por semana y publicación.
+- **Routine**: día de entrenamiento asociado a un subpack, normalmente con un único video completo.
+- **Purchase**: compra pendiente, confirmada o rechazada. Al confirmarla se habilita el acceso.
+- **UserPack**: derecho de acceso de una usuaria a un subpack; pueden coexistir varios activos.
+- **FreeContent**: contenido gratuito. Sus metadatos son públicos, pero reproducir el video requiere sesión.
+- **Favorite**, **CompletedWorkout** y **NotificationSetting**: favoritos, historial/progreso y recordatorios.
+- **Walk**: caminatas con duración y métricas de actividad.
+- **Check**: publicaciones privadas o visibles en el muro de comunidad.
+- **PersonalizedRequest**: solicitud y revisión de planes personalizados 1:1.
+- **Coupon**: descuentos porcentuales o fijos, vigencia, estado y límite de usos.
+
+Reglas importantes:
+
+- La relación principal del catálogo es `Pack -> SubPack -> Routine`.
+- Los precios se calculan en el servidor; el cliente no determina el importe final.
+- La primera rutina (`order === 1`) funciona como vista previa, pero requiere cuenta para reproducirse.
+- Las demás rutinas requieren un `UserPack` activo.
+- Las compras comienzan como pendientes y la confirmación administrativa crea el acceso al pack.
+- Los cupones se previsualizan antes de comprar y su descuento nunca supera el precio base.
+
+## Endpoints de la API
+
+La URL base local es `http://localhost:4000/api`.
+
+Leyenda de acceso:
+
+- **Público**: no necesita token.
+- **Opcional**: funciona sin sesión y adapta la respuesta si recibe un token válido.
+- **Usuario**: requiere `Authorization: Bearer <JWT>`.
+- **Admin**: requiere JWT de un usuario con `role = "admin"`.
+
+### Salud y autenticación
+
+| Método | Endpoint | Acceso | Función |
+|---|---|---|---|
+| GET | `/api/health` | Público | Verificar que la API esté activa |
+| POST | `/api/auth/register` | Público | Registrar una cuenta |
+| POST | `/api/auth/login` | Público | Iniciar sesión y obtener JWT |
+| GET | `/api/auth/me` | Usuario | Obtener la usuaria autenticada |
+
+### Catálogo y rutinas
+
+| Método | Endpoint | Acceso | Función |
+|---|---|---|---|
+| GET | `/api/packs` | Público | Listar packs publicados |
+| GET | `/api/packs/:slug` | Público | Obtener un pack por slug |
+| GET | `/api/packs/sub-packs/:id` | Opcional | Ver subpack y disponibilidad de rutinas |
+| GET | `/api/packs/routines/:id` | Usuario | Reproducir una rutina si tiene acceso |
+
+### Contenido gratuito
+
+| Método | Endpoint | Acceso | Función |
+|---|---|---|---|
+| GET | `/api/contenido-gratis` | Público | Listar contenido; admite filtro por categoría |
+| GET | `/api/contenido-gratis/:id` | Opcional | Ver detalle; el video requiere sesión |
+
+### Compras y cupones
+
+| Método | Endpoint | Acceso | Función |
+|---|---|---|---|
+| POST | `/api/compras/previsualizar-precio` | Usuario | Calcular precio y validar cupón |
+| POST | `/api/compras` | Usuario | Crear una compra pendiente |
+| POST | `/api/compras/:id/transferencia-enviada` | Usuario | Informar/enviar comprobante de transferencia |
+| GET | `/api/compras/mias` | Usuario | Consultar compras propias |
+
+### Cuenta, favoritos y progreso
+
+| Método | Endpoint | Acceso | Función |
+|---|---|---|---|
+| GET | `/api/cuenta/perfil` | Usuario | Obtener perfil |
+| PUT | `/api/cuenta/perfil` | Usuario | Actualizar perfil |
+| PUT | `/api/cuenta/notificaciones` | Usuario | Configurar recordatorios |
+| GET | `/api/cuenta/packs-activos` | Usuario | Listar packs habilitados |
+| GET | `/api/cuenta/favoritos` | Usuario | Listar favoritos |
+| POST | `/api/cuenta/favoritos` | Usuario | Agregar favorito |
+| DELETE | `/api/cuenta/favoritos/:id` | Usuario | Eliminar favorito |
+| GET | `/api/cuenta/historial` | Usuario | Consultar entrenamientos completados |
+| POST | `/api/cuenta/historial` | Usuario | Registrar una rutina completada |
+| GET | `/api/cuenta/progreso` | Usuario | Obtener totales, actividad y racha |
+| GET | `/api/cuenta/siguiente-rutina` | Usuario | Sugerir la próxima rutina |
+
+### Caminatas, comunidad y personalizados
+
+| Método | Endpoint | Acceso | Función |
+|---|---|---|---|
+| POST | `/api/caminatas` | Usuario | Iniciar una caminata |
+| PUT | `/api/caminatas/:id` | Usuario | Actualizar/finalizar una caminata |
+| GET | `/api/caminatas` | Usuario | Listar caminatas propias |
+| GET | `/api/checks/comunidad` | Público | Ver el muro público de comunidad |
+| POST | `/api/checks` | Usuario | Crear un check |
+| GET | `/api/checks/mios` | Usuario | Listar checks propios |
+| POST | `/api/personalizados` | Usuario | Solicitar un plan personalizado |
+| GET | `/api/personalizados/mias` | Usuario | Consultar solicitudes propias |
+
+### Administración
+
+Todos estos endpoints requieren acceso **Admin**.
+
+| Método | Endpoint | Función |
+|---|---|---|
+| GET/POST | `/api/admin/packs` | Listar todos los packs / crear pack |
+| PUT/DELETE | `/api/admin/packs/:id` | Editar / eliminar pack |
+| POST | `/api/admin/sub-packs` | Crear subpack |
+| PUT/DELETE | `/api/admin/sub-packs/:id` | Editar / eliminar subpack |
+| POST | `/api/admin/sub-packs/:id/duplicar` | Duplicar subpack con sus rutinas |
+| POST | `/api/admin/rutinas` | Crear rutina |
+| PUT/DELETE | `/api/admin/rutinas/:id` | Editar / eliminar rutina |
+| POST | `/api/admin/rutinas/:id/duplicar` | Duplicar rutina |
+| GET/POST | `/api/admin/contenido-gratis` | Listar / crear contenido gratuito |
+| PUT/DELETE | `/api/admin/contenido-gratis/:id` | Editar / eliminar contenido gratuito |
+| GET | `/api/admin/compras` | Listar y filtrar compras |
+| POST | `/api/admin/compras/:id/confirmar` | Confirmar compra y habilitar pack |
+| POST | `/api/admin/compras/:id/rechazar` | Rechazar compra |
+| GET | `/api/admin/usuarios` | Listar usuarias |
+| GET | `/api/admin/usuarios/:id` | Ver detalle y actividad de una usuaria |
+| POST | `/api/admin/usuarios/toggle-pack` | Activar o desactivar acceso a un pack |
+| GET | `/api/admin/personalizados` | Listar solicitudes personalizadas |
+| PUT | `/api/admin/personalizados/:id` | Revisar/actualizar una solicitud |
+| GET/POST | `/api/admin/cupones` | Listar / crear cupones |
+| PUT/DELETE | `/api/admin/cupones/:id` | Editar / eliminar cupón |
+| GET | `/api/admin/pendientes` | Obtener acciones pendientes del dashboard |
+| GET | `/api/admin/estadisticas` | Obtener métricas generales |
+
+## Navegación del frontend
+
+- **Públicas**: `/`, `/gratis`, `/gratis/:id`, `/packs`, `/packs/:slug`, `/sub-packs/:id`, `/personalizados`, `/ingresar` y `/crear-cuenta`.
+- **Con sesión**: `/rutinas/:id`, `/checkout/:subPackId` y `/cuenta`.
+- **Cuenta**: `/cuenta/packs`, `/cuenta/calendario`, `/cuenta/favoritos`, `/cuenta/historial`, `/cuenta/caminatas` y `/cuenta/checks`.
+- **Administración**: `/admin`, `/admin/packs`, `/admin/contenido-gratis`, `/admin/compras`, `/admin/cupones`, `/admin/usuarios` y `/admin/personalizados`.
+
+`ProtectedRoute` conserva la ubicación de origen para volver después del login. `AdminRoute` exige rol administrador. La autorización real de videos, compras y datos siempre debe mantenerse también en el backend.
+
+## Configuración y ejecución
+
+Requisitos: Node.js 18+, npm y PostgreSQL 14+.
+
+### Backend
+
+Ejecutar desde `backend/`:
+
+```bash
+npm install
+cp .env.example .env
+npm run migrate
+npm run dev
+```
+
+Variables principales: `PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`, `JWT_SECRET`, `JWT_EXPIRES_IN` y `CLIENT_URL`. La API usa por defecto el puerto `4000`.
+
+Comandos adicionales:
+
+```bash
+npm start                 # Ejecución sin recarga automática
+npm run migrate:status    # Estado de migraciones
+npm run migrate:undo      # Revertir la última migración; revisar antes de usar
+npm run seed              # SOLO desarrollo: borra y recrea los datos
+```
+
+### Frontend
+
+Ejecutar desde `frontend/`:
+
+```bash
+npm install
+cp .env.example .env
+npm run dev
+npm run build             # Compilación de producción en dist/
+npm run preview           # Servir el build localmente
+```
+
+`VITE_API_URL` define la URL de la API. En desarrollo, Vite abre el puerto `5173` y proxya `/api` a `http://localhost:4000`.
+
+## Convenciones y mantenimiento
+
+- La interfaz, los nombres de rutas y gran parte del dominio están en español.
+- Backend: CommonJS; frontend: módulos ES y componentes funcionales React.
+- Los estilos usan Tailwind y las clases compartidas `.btn-primary`, `.btn-secondary`, `.card`, `.input`, `.label` y `.badge`.
+- La identidad visual usa fondos `ink`, acentos `coral`, precios `gold`, éxitos `moss` y texto `cream`.
+- Las asociaciones de Sequelize se centralizan en `backend/src/models/index.js`.
+- Los cambios de esquema deben hacerse con migraciones, nunca habilitando `sequelize.sync()` en producción.
+- No hay pruebas automatizadas, linting ni formateo configurados. Como verificación mínima, ejecutar `npm run build` en frontend y comprobar `/api/health` junto con el flujo manual afectado.
+
+## Precauciones y funcionalidades pendientes
+
+- Leer `backend/MIGRATIONS.md` antes de migrar. En una base Neon ya existente, la migración inicial debe marcarse como aplicada; en bases nuevas se ejecuta normalmente.
+- `npm run seed` utiliza `sync({ force: true })` y **elimina todos los datos**.
+- Mercado Pago y su webhook aún no están integrados; las transferencias dependen de revisión manual.
+- Videos, imágenes y comprobantes se almacenan como URLs; no existe todavía subida de archivos.
+- El calendario agrupa rutinas activas, pero todavía no asigna automáticamente entrenamientos a fechas.
+- Las preferencias de notificaciones se guardan, pero no hay envío real de emails o push.
+- Las métricas de caminatas se estiman desde el tiempo transcurrido; no hay medición GPS o de sensores.
