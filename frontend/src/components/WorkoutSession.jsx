@@ -3,6 +3,7 @@ import api from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import Icon from "./Icon";
 import VideoPlayer from "./VideoPlayer";
+import WeightIllustration from "./WeightIllustration";
 import { getPackImage } from "../utils/images";
 
 const DEFAULT_SETS = 4;
@@ -74,36 +75,33 @@ function formatTimer(seconds) {
   return hours ? `${hours}:${minutes}:${secs}` : `${minutes}:${secs}`;
 }
 
-const FUN_EQUIVALENCES = [
-  { kg: 1500, one: "el peso de un auto chico", many: "el peso de {n} autos chicos" },
-  { kg: 300, one: "el peso de un piano de cola", many: "el peso de {n} pianos de cola" },
-  { kg: 80, one: "una mochila bien cargada", many: "{n} mochilas bien cargadas" },
-  { kg: 20, one: "una bolsa grande de alimento", many: "{n} bolsas grandes de alimento" },
+const WEIGHT_ANALOGIES = [
+  { id: "elephant", minKg: 6000, unitKg: 6000, one: "un elefante adulto", many: "{n} elefantes adultos" },
+  { id: "car", minKg: 1500, unitKg: 1500, one: "un auto chico", many: "{n} autos chicos" },
+  { id: "piano", minKg: 300, unitKg: 300, one: "un piano de cola", many: "{n} pianos de cola" },
+  { id: "backpack", minKg: 40, unitKg: 40, one: "una mochila bien cargada", many: "{n} mochilas bien cargadas" },
+  { id: "kettlebell", minKg: 0, unitKg: 8, one: "una pesa rusa", many: "{n} pesas rusas" },
 ];
 
-function buildVolumeComparisons(volumeKg) {
-  const lines = [];
-  if (volumeKg <= 0) return ["Hoy sumaste técnica y constancia: ¡el volumen llega con el tiempo!"];
-
-  if (volumeKg >= 1000) {
-    const tons = volumeKg / 1000;
-    const formatted = tons.toLocaleString("es-AR", { maximumFractionDigits: tons >= 10 ? 0 : 1 });
-    lines.push(`¡Levantaste ${formatted} ${tons === 1 ? "tonelada" : "toneladas"} en total!`);
+function buildVolumeAnalogy(volumeKg) {
+  if (volumeKg <= 0) {
+    return {
+      text: "Hoy sumaste técnica y constancia: el peso llega con el tiempo.",
+      type: "sparkles",
+      alt: "Destellos que representan tu esfuerzo",
+    };
   }
 
-  for (const equivalence of FUN_EQUIVALENCES) {
-    if (volumeKg < equivalence.kg) continue;
-    const amount = Math.floor(volumeKg / equivalence.kg);
-    const phrase = amount === 1
-      ? equivalence.one
-      : equivalence.many.replace("{n}", amount.toLocaleString("es-AR"));
-    lines.push(`Es como levantar ${phrase}.`);
-    if (lines.length >= 3) break;
-  }
+  const analogy = WEIGHT_ANALOGIES.find((item) => volumeKg >= item.minKg) || WEIGHT_ANALOGIES[WEIGHT_ANALOGIES.length - 1];
+  const amount = Math.max(1, Math.floor(volumeKg / analogy.unitKg));
+  const phrase = amount === 1 ? analogy.one : analogy.many.replace("{n}", amount.toLocaleString("es-AR"));
+  const formattedVolume = volumeKg.toLocaleString("es-AR", { maximumFractionDigits: 1 });
 
-  if (!lines.length) lines.push("Cada kilo cuenta: ¡hoy sumaste volumen nuevo!");
-  if (volumeKg >= 5000) lines.push("¡Nivel titán! Tu esfuerzo hoy fue enorme.");
-  return lines;
+  return {
+    text: `Levantaste ${formattedVolume} kg en total: ¡es como levantar ${phrase}!`,
+    type: analogy.id,
+    alt: `Ilustración de ${phrase}`,
+  };
 }
 
 export default function WorkoutSession({ routine, onExit, onFinish }) {
@@ -237,7 +235,7 @@ export default function WorkoutSession({ routine, onExit, onFinish }) {
   );
   const volume = completedSets.reduce((sum, set) => sum + Number(set.kg || 0) * Number(set.reps || 0), 0);
   const completedExerciseCount = new Set(completedSets.map((set) => set.exerciseName.trim().toLocaleLowerCase("es"))).size;
-  const comparisons = useMemo(() => buildVolumeComparisons(volume), [volume]);
+  const volumeAnalogy = useMemo(() => buildVolumeAnalogy(volume), [volume]);
 
   function updateExercise(exerciseId, updater) {
     setSession((current) => ({
@@ -517,9 +515,12 @@ export default function WorkoutSession({ routine, onExit, onFinish }) {
 
             <div className="mt-4 rounded-2xl border border-coral/25 bg-coral/10 p-4">
               <p className="text-xs font-extrabold uppercase tracking-wide text-coral">Tu esfuerzo en perspectiva</p>
-              <ul className="mt-2 space-y-1.5 text-sm font-semibold text-cream">
-                {comparisons.map((line) => <li key={line}>• {line}</li>)}
-              </ul>
+              <div className="mt-3 flex flex-col items-center gap-3 sm:flex-row">
+                <div className="flex h-24 w-36 shrink-0 items-center justify-center rounded-2xl border border-ink-line bg-ink-surface p-2">
+                  <WeightIllustration type={volumeAnalogy.type} alt={volumeAnalogy.alt} className="h-full w-full" />
+                </div>
+                <p className="text-center font-display text-xl font-bold leading-snug text-cream sm:text-left">{volumeAnalogy.text}</p>
+              </div>
             </div>
 
             <div className="mt-5">
