@@ -242,8 +242,13 @@ exports.getUserDetail = async (req, res) => {
 // Dar de baja/alta manual de un pack para un usuario (soporte).
 exports.toggleUserPack = async (req, res) => {
   const { userId, subPackId, active } = req.body;
+  if (!userId || !subPackId) return res.status(400).json({ error: "Faltan usuaria o pack" });
+  const [user, subPack] = await Promise.all([User.findByPk(userId), SubPack.findByPk(subPackId)]);
+  if (!user || !subPack) return res.status(404).json({ error: "Usuaria o pack no encontrado" });
+
   const [userPack] = await UserPack.findOrCreate({ where: { userId, subPackId } });
-  userPack.active = active !== undefined ? active : !userPack.active;
+  userPack.active = active !== undefined ? active === true : !userPack.active;
+  if (userPack.active) userPack.activatedAt = new Date();
   await userPack.save();
   res.json({ userPack });
 };

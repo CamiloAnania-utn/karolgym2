@@ -14,6 +14,7 @@ const Walk = require("./Walk");
 const PersonalizedRequest = require("./PersonalizedRequest");
 const NotificationSetting = require("./NotificationSetting");
 const Coupon = require("./Coupon");
+const RoutineWeightLog = require("./RoutineWeightLog");
 
 // Pack -> SubPack -> Routine
 Pack.hasMany(SubPack, { foreignKey: "packId", as: "subPacks", onDelete: "CASCADE" });
@@ -52,6 +53,12 @@ CompletedWorkout.belongsTo(User, { foreignKey: "userId", as: "user" });
 Routine.hasMany(CompletedWorkout, { foreignKey: "routineId", as: "completions" });
 CompletedWorkout.belongsTo(Routine, { foreignKey: "routineId", as: "routine" });
 
+// Pesos registrados por rutina
+User.hasMany(RoutineWeightLog, { foreignKey: "userId", as: "routineWeightLogs", onDelete: "CASCADE" });
+RoutineWeightLog.belongsTo(User, { foreignKey: "userId", as: "user" });
+Routine.hasMany(RoutineWeightLog, { foreignKey: "routineId", as: "weightLogs", onDelete: "CASCADE" });
+RoutineWeightLog.belongsTo(Routine, { foreignKey: "routineId", as: "routine" });
+
 // Caminatas
 User.hasMany(Walk, { foreignKey: "userId", as: "walks", onDelete: "CASCADE" });
 Walk.belongsTo(User, { foreignKey: "userId", as: "user" });
@@ -80,4 +87,5 @@ module.exports = {
   PersonalizedRequest,
   NotificationSetting,
   Coupon,
+  RoutineWeightLog,
 };

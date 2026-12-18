@@ -1,0 +1,115 @@
+const { Op } = require("sequelize");
+const { sequelize, Routine, RoutineWeightLog, UserPack, CompletedWorkout } = require("../models");
+
+function weekStart(date) {
+  const result = new Date(date);
+  result.setHours(0, 0, 0, 0);
+  result.setDate(result.getDate() - ((result.getDay() + 6) % 7));
+  return result;
+}
+
+async function getAccessibleRoutine(routineId, userId) {
+  const routine = await Routine.findByPk(routineId);
+  if (!routine) return { error: [404, "Rutina no encontrada"] };
+  const activation = await UserPack.findOne({ where: { userId, subPackId: routine.subPackId, active: true } });
+  if (!activation && routine.order !== 1) return { error: [403, "No tenés acceso a esta rutina"] };
+  return { routine };
+}
+
+exports.listRoutineWeights = async (req, res) => {
+  const { routine, error } = await getAccessibleRoutine(req.params.routineId, req.user.id);
+  if (error) return res.status(error[0]).json({ error: error[1] });
+
+  const currentStart = weekStart(new Date());
+  const previousStart = new Date(currentStart);
+  previousStart.setDate(previousStart.getDate() - 7);
+  const whereBase = { userId: req.user.id, routineId: routine.id };
+  const [currentWeek, previousWeek] = await Promise.all([
+    RoutineWeightLog.findAll({
+      where: { ...whereBase, performedAt: { [Op.gte]: currentStart } },
+      order: [["performedAt", "DESC"]],
+    }),
+    RoutineWeightLog.findAll({
+      where: { ...whereBase, performedAt: { [Op.gte]: previousStart, [Op.lt]: currentStart } },
+      order: [["performedAt", "DESC"]],
+    }),
+  ]);
+  return res.json({
+    currentWeek,
+    previousWeek,
+    weekRanges: {
+      current: { start: currentStart, end: null },
+      previous: { start: previousStart, end: currentStart },
+    },
+  });
+};
+
+exports.createRoutineWeight = async (req, res) => {
+  const { routine, error } = await getAccessibleRoutine(req.params.routineId, req.user.id);
+  if (error) return res.status(error[0]).json({ error: error[1] });
+
+  const exerciseName = String(req.body.exerciseName || "").trim();
+  const weightKg = Number(req.body.weightKg);
+  const repetitions = req.body.repetitions === "" || req.body.repetitions === undefined || req.body.repetitions === null
+    ? null
+    : Number(req.body.repetitions);
+  const performedAt = req.body.performedAt ? new Date(req.body.performedAt) : new Date();
+
+  if (!exerciseName || exerciseName.length > 120) return res.status(400).json({ error: "Ingresá un ejercicio válido" });
+  if (!Number.isFinite(weightKg) || weightKg < 0 || weightKg > 500) return res.status(400).json({ error: "Ingresá un peso válido" });
+  if (repetitions !== null && (!Number.isInteger(repetitions) || repetitions < 1 || repetitions > 1000)) {
+    return res.status(400).json({ error: "Las repeticiones deben ser un número entero positivo" });
+  }
+  if (Number.isNaN(performedAt.getTime()) || performedAt.getTime() > Date.now() + 300000) {
+    return res.status(400).json({ error: "La fecha del registro no es válida" });
+  }
+
+  const weightLog = await RoutineWeightLog.create({
+    userId: req.user.id,
+    routineId: routine.id,
+    exerciseName,
+    weightKg,
+    repetitions,
+    performedAt,
+  });
+  return res.status(201).json({ weightLog });
+};
+
+exports.finishWorkout = async (req, res) => {
+  const { routine, error } = await getAccessibleRoutine(req.params.routineId, req.user.id);
+  if (error) return res.status(error[0]).json({ error: error[1] });
+  if (!Array.isArray(req.body.sets) || req.body.sets.length === 0 || req.body.sets.length > 300) {
+    return res.status(400).json({ error: "Completá al menos una serie válida" });
+  }
+
+  const normalizedSets = [];
+  for (const [index, set] of req.body.sets.entries()) {
+    const exerciseName = String(set.exerciseName || "").trim();
+    const weightKg = Number(set.weightKg);
+    const repetitions = Number(set.repetitions);
+    const setNumber = Number(set.setNumber);
+    if (!exerciseName || exerciseName.length > 120 || !Number.isFinite(weightKg) || weightKg < 0 || weightKg > 500
+      || !Number.isInteger(repetitions) || repetitions < 1 || repetitions > 1000
+      || !Number.isInteger(setNumber) || setNumber < 1 || setNumber > 100) {
+      return res.status(400).json({ error: `La serie ${index + 1} tiene datos inválidos` });
+    }
+    normalizedSets.push({ exerciseName, weightKg, repetitions, setNumber });
+  }
+
+  const result = await sequelize.transaction(async (transaction) => {
+    const performedAt = new Date();
+    const weightLogs = await RoutineWeightLog.bulkCreate(
+      normalizedSets.map((set) => ({ ...set, userId: req.user.id, routineId: routine.id, performedAt })),
+      { transaction }
+    );
+    const completed = await CompletedWorkout.create({ userId: req.user.id, routineId: routine.id, completedAt: performedAt }, { transaction });
+    return { weightLogs, completed };
+  });
+  return res.status(201).json(result);
+};
+
+exports.deleteRoutineWeight = async (req, res) => {
+  const deleted = await RoutineWeightLog.destroy({ where: { id: req.params.id, userId: req.user.id } });
+  if (!deleted) return res.status(404).json({ error: "Registro no encontrado" });
+  return res.status(204).send();
+};

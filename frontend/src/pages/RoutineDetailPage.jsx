@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import api from "../api/client";
 import VideoPlayer from "../components/VideoPlayer";
+import RoutineWeights from "../components/RoutineWeights";
+import WorkoutSession from "../components/WorkoutSession";
+import { useAuth } from "../context/AuthContext";
 import Icon from "../components/Icon";
 import { getPackImage } from "../utils/images";
 
@@ -14,17 +17,25 @@ const DETAILS = [
 
 export default function RoutineDetailPage() {
   const { id } = useParams();
+  const { user } = useAuth();
   const [routine, setRoutine] = useState(null);
   const [error, setError] = useState(null);
   const [started, setStarted] = useState(false);
   const [completed, setCompleted] = useState(false);
   const [completing, setCompleting] = useState(false);
+  const [hasDraft, setHasDraft] = useState(false);
+  const [weightsVersion, setWeightsVersion] = useState(0);
 
   useEffect(() => {
     api.get(`/packs/routines/${id}`)
       .then((res) => setRoutine(res.data.routine))
       .catch((err) => setError(err.response?.data?.error || "No se pudo cargar la rutina"));
   }, [id]);
+
+  useEffect(() => {
+    if (!routine || !user) return;
+    setHasDraft(Boolean(localStorage.getItem(`karolgym_workout_${user.id}_${routine.id}`)));
+  }, [routine, user]);
 
   async function markComplete() {
     setCompleting(true);
@@ -51,6 +62,26 @@ export default function RoutineDetailPage() {
 
   const poster = getPackImage(routine.subPack.pack);
 
+  if (started) {
+    return (
+      <WorkoutSession
+        key={routine.id}
+        routine={routine}
+        onExit={(draftExists) => {
+          setHasDraft(draftExists);
+          setStarted(false);
+        }}
+        onFinish={() => {
+          localStorage.removeItem(`karolgym_workout_${user.id}_${routine.id}`);
+          setHasDraft(false);
+          setStarted(false);
+          setCompleted(true);
+          setWeightsVersion((version) => version + 1);
+        }}
+      />
+    );
+  }
+
   return (
     <div className="section max-w-4xl py-6 sm:py-10">
       <Link to={`/sub-packs/${routine.subPack.id}`} className="inline-flex items-center gap-2 text-sm font-semibold text-cream-muted hover:text-coral">
@@ -71,7 +102,7 @@ export default function RoutineDetailPage() {
             <button onClick={() => setStarted(true)} className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-coral text-white shadow-float transition-transform hover:scale-105" aria-label="Comenzar entrenamiento">
               <Icon name="play" size={34} />
             </button>
-            <p className="mt-4 font-display text-lg font-bold">Comenzar entrenamiento</p>
+            <p className="mt-4 font-display text-lg font-bold">{hasDraft ? "Continuar entrenamiento" : "Comenzar entrenamiento"}</p>
             <p className="mt-1 text-xs text-white/70">Buscá un lugar cómodo y hacelo a tu ritmo.</p>
           </div>
         )}
@@ -93,6 +124,8 @@ export default function RoutineDetailPage() {
           <p className="mt-3 text-sm leading-7 text-cream-muted sm:text-base">{routine.description}</p>
         </section>
       )}
+
+      <RoutineWeights key={weightsVersion} routineId={routine.id} />
 
       <div className="mt-8">
         {completed ? (

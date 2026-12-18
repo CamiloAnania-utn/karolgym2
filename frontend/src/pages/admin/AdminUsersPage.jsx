@@ -1,83 +1,149 @@
 import { useEffect, useState } from "react";
 import api from "../../api/client";
+import Icon from "../../components/Icon";
 
 export default function AdminUsersPage() {
   const [users, setUsers] = useState([]);
+  const [packs, setPacks] = useState([]);
   const [selected, setSelected] = useState(null);
   const [detail, setDetail] = useState(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [subPackId, setSubPackId] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    api.get("/admin/usuarios").then((res) => setUsers(res.data.users));
+    Promise.all([api.get("/admin/usuarios"), api.get("/admin/packs")])
+      .then(([usersRes, packsRes]) => {
+        setUsers(usersRes.data.users);
+        setPacks(packsRes.data.packs);
+      })
+      .catch(() => setError("No pudimos cargar usuarias y packs."));
   }, []);
+
+  async function loadDetail(userId) {
+    const res = await api.get(`/admin/usuarios/${userId}`);
+    setDetail(res.data);
+  }
 
   async function openUser(user) {
     setSelected(user);
-    const res = await api.get(`/admin/usuarios/${user.id}`);
-    setDetail(res.data);
+    setDetail(null);
+    setDetailLoading(true);
+    setMessage("");
+    setError("");
+    try {
+      await loadDetail(user.id);
+    } catch {
+      setError("No pudimos cargar el detalle de la usuaria.");
+    } finally {
+      setDetailLoading(false);
+    }
+  }
+
+  async function setPackActive(active, targetSubPackId = subPackId) {
+    if (!selected || !targetSubPackId || saving) return;
+    setSaving(true);
+    setMessage("");
+    setError("");
+    try {
+      await api.post("/admin/usuarios/toggle-pack", { userId: selected.id, subPackId: targetSubPackId, active });
+      await loadDetail(selected.id);
+      setSubPackId("");
+      setMessage(active ? "Pack asignado correctamente." : "Pack desactivado correctamente.");
+    } catch (err) {
+      setError(err.response?.data?.error || "No pudimos actualizar el pack.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
     <div>
-      <h1 className="font-display font-extrabold text-3xl mb-6">Usuarios / alumnos</h1>
+      <header className="mb-6">
+        <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-coral">Comunidad KAROLGYM</p>
+        <h1 className="mt-1 font-display text-4xl">Usuarios / alumnos</h1>
+        <p className="mt-2 text-sm text-cream-muted">Gestioná su actividad y asigná packs sin necesidad de una compra.</p>
+      </header>
 
-      <div className="lg:grid lg:grid-cols-[1fr_1.2fr] gap-8">
+      {error && <p role="alert" className="mb-4 rounded-2xl bg-coral/10 p-4 text-sm font-semibold text-coral-dim">{error}</p>}
+      {message && <p role="status" className="mb-4 rounded-2xl bg-moss/10 p-4 text-sm font-semibold text-moss">{message}</p>}
+
+      <div className="gap-8 lg:grid lg:grid-cols-[0.9fr_1.1fr]">
         <div className="space-y-2">
-          {users.map((u) => (
+          {users.map((user) => (
             <button
-              key={u.id}
-              onClick={() => openUser(u)}
-              className={`card p-4 w-full text-left flex items-center justify-between transition-colors ${selected?.id === u.id ? "border-coral/60" : ""}`}
+              key={user.id}
+              onClick={() => openUser(user)}
+              className={`card flex w-full items-center justify-between gap-3 p-4 text-left transition-colors ${selected?.id === user.id ? "border-coral/60 bg-coral/5" : ""}`}
             >
-              <div>
-                <p className="font-semibold">{u.name}</p>
-                <p className="text-xs text-cream-muted">{u.email}</p>
-              </div>
-              {u.role === "admin" && <span className="badge border-cream/20 text-cream-muted">Admin</span>}
+              <span className="min-w-0">
+                <span className="block truncate font-subtitle text-sm font-bold">{user.name}</span>
+                <span className="mt-1 block truncate text-xs text-cream-muted">{user.email}</span>
+              </span>
+              {user.role === "admin" ? <span className="badge border-ink-line text-cream-muted">Admin</span> : <Icon name="chevron-right" size={17} className="shrink-0 text-cream-muted" />}
             </button>
           ))}
         </div>
 
         <div className="mt-6 lg:mt-0">
-          {!selected && <p className="text-cream-muted">Elegí un usuario para ver su detalle.</p>}
-          {selected && detail && (
-            <div className="card p-6 space-y-6">
+          {!selected && <div className="card p-8 text-center text-sm text-cream-muted">Elegí una usuaria para ver su detalle y asignarle packs.</div>}
+          {detailLoading && <div className="card p-8 text-center text-sm text-cream-muted">Cargando detalle…</div>}
+          {selected && detail && !detailLoading && (
+            <div className="card space-y-6 p-5 sm:p-6">
               <div>
-                <h2 className="font-display font-bold text-xl">{detail.user.name}</h2>
-                <p className="text-sm text-cream-muted">{detail.user.email} {detail.user.phone ? `· ${detail.user.phone}` : ""}</p>
+                <h2 className="font-display text-3xl">{detail.user.name}</h2>
+                <p className="mt-1 break-words text-sm text-cream-muted">{detail.user.email}{detail.user.phone ? ` · ${detail.user.phone}` : ""}</p>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
-                <div className="bg-ink-raised p-4">
-                  <p className="text-2xl font-display font-bold text-coral">{detail.activePacks.length}</p>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-2xl bg-ink-raised p-4">
+                  <p className="font-display text-3xl text-coral">{detail.activePacks.length}</p>
                   <p className="text-xs text-cream-muted">packs activos</p>
                 </div>
-                <div className="bg-ink-raised p-4">
-                  <p className="text-2xl font-display font-bold text-coral">{detail.completedWorkoutsCount}</p>
+                <div className="rounded-2xl bg-ink-raised p-4">
+                  <p className="font-display text-3xl text-coral">{detail.completedWorkoutsCount}</p>
                   <p className="text-xs text-cream-muted">entrenamientos completados</p>
                 </div>
               </div>
 
-              <div>
-                <p className="font-semibold mb-2">Packs activos</p>
+              <section className="rounded-2xl bg-coral/5 p-4">
+                <label className="label" htmlFor="assign-pack">Asignar un pack</label>
+                <div className="flex flex-col gap-3 sm:flex-row">
+                  <select id="assign-pack" className="input flex-1" value={subPackId} onChange={(event) => setSubPackId(event.target.value)}>
+                    <option value="">Elegí una versión…</option>
+                    {packs.map((pack) => (
+                      <optgroup key={pack.id} label={pack.name}>
+                        {pack.subPacks?.map((subPack) => <option key={subPack.id} value={subPack.id}>{subPack.name}</option>)}
+                      </optgroup>
+                    ))}
+                  </select>
+                  <button onClick={() => setPackActive(true)} disabled={!subPackId || saving} className="btn-primary shrink-0"><Icon name="plus" size={17} /> Asignar</button>
+                </div>
+              </section>
+
+              <section>
+                <h3 className="mb-2 font-subtitle text-sm font-bold">Packs activos</h3>
                 {detail.activePacks.length === 0 && <p className="text-sm text-cream-muted">Ninguno todavía.</p>}
-                {detail.activePacks.map((ap) => (
-                  <div key={ap.id} className="flex items-center justify-between py-2 border-b border-ink-line last:border-0">
-                    <span className="text-sm">{ap.subPack?.name}</span>
-                    <span className="text-xs text-cream-muted">{ap.active ? "Activo" : "Inactivo"}</span>
+                {detail.activePacks.map((activePack) => (
+                  <div key={activePack.id} className="flex items-center justify-between gap-3 border-b border-ink-line py-3 last:border-0">
+                    <span className="min-w-0 text-sm font-semibold">{activePack.subPack?.name}</span>
+                    <button onClick={() => setPackActive(false, activePack.subPackId)} disabled={saving} className="shrink-0 rounded-full border border-coral/20 px-3 py-1.5 text-xs font-bold text-coral hover:bg-coral/5">Desactivar</button>
                   </div>
                 ))}
-              </div>
+              </section>
 
               {detail.personalizedRequests.length > 0 && (
-                <div>
-                  <p className="font-semibold mb-2">Solicitudes de plan personalizado</p>
-                  {detail.personalizedRequests.map((r) => (
-                    <div key={r.id} className="text-sm py-2 border-b border-ink-line last:border-0">
-                      <span className="badge border-cream/20 text-cream-muted mr-2">{r.status}</span>
-                      {r.formData?.objetivo}
+                <section>
+                  <h3 className="mb-2 font-subtitle text-sm font-bold">Solicitudes de plan personalizado</h3>
+                  {detail.personalizedRequests.map((request) => (
+                    <div key={request.id} className="border-b border-ink-line py-3 text-sm last:border-0">
+                      <span className="badge mr-2 border-ink-line text-cream-muted">{request.status}</span>
+                      {request.formData?.objetivo}
                     </div>
                   ))}
-                </div>
+                </section>
               )}
             </div>
           )}
