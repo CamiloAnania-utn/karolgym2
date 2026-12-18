@@ -117,17 +117,25 @@ export default function ProfilePage() {
         )}
       </section>
 
-      <section className="grid grid-cols-3 gap-2 sm:gap-4">
+      <section className="grid grid-cols-3 gap-2 sm:gap-4" aria-label="Resumen de actividad">
         {[
-          { value: activePacks.length, label: "Packs activos", icon: "pack" },
-          { value: summary.totalCompleted, label: "Entrenamientos", icon: "check" },
-          { value: summary.weekStreak, label: "Semanas activas", icon: "flame" },
+          { value: activePacks.length, label: "Packs activos", icon: "pack", to: "/cuenta/packs" },
+          { value: summary.totalCompleted, label: "Entrenamientos", icon: "check", to: "/cuenta/historial#historial" },
+          { value: summary.weekStreak, label: "Semanas activas", icon: "flame", to: "/cuenta/historial#actividad" },
         ].map((stat) => (
-          <div key={stat.label} className="card p-3 text-center shadow-none sm:p-5">
+          <Link
+            key={stat.label}
+            to={stat.to}
+            aria-label={`${stat.label}: ${stat.value}. Ver detalle`}
+            className="card group p-3 text-center shadow-none transition-all hover:-translate-y-0.5 hover:border-coral/40 hover:shadow-soft sm:p-5"
+          >
             <Icon name={stat.icon} size={18} className="mx-auto mb-2 text-coral" />
             <p className="font-display text-2xl font-extrabold sm:text-3xl">{stat.value}</p>
             <p className="mt-1 text-[10px] leading-tight text-cream-muted sm:text-xs">{stat.label}</p>
-          </div>
+            <span className="mt-2 inline-flex items-center gap-0.5 text-[9px] font-bold text-coral sm:text-[10px]">
+              Ver detalle <Icon name="chevron-right" size={11} className="transition-transform group-hover:translate-x-0.5" />
+            </span>
+          </Link>
         ))}
       </section>
 

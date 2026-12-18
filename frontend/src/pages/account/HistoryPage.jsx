@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import api from "../../api/client";
 import ActivityHeatmap from "../../components/ActivityHeatmap";
 import Icon from "../../components/Icon";
@@ -7,11 +7,20 @@ import Icon from "../../components/Icon";
 export default function HistoryPage() {
   const [completed, setCompleted] = useState([]);
   const [summary, setSummary] = useState({ totalCompleted: 0, weekStreak: 0, dailyActivity: [] });
+  const { hash } = useLocation();
 
   useEffect(() => {
     api.get("/cuenta/historial").then((res) => setCompleted(res.data.completed)).catch(() => {});
     api.get("/cuenta/progreso").then((res) => setSummary(res.data)).catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (!hash) return undefined;
+    const frame = requestAnimationFrame(() => {
+      document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [hash]);
 
   return (
     <div>
@@ -38,9 +47,11 @@ export default function HistoryPage() {
         </div>
       </div>
 
-      <ActivityHeatmap dailyActivity={summary.dailyActivity} />
+      <section id="actividad" aria-label="Actividad de las últimas semanas" className="scroll-mt-24">
+        <ActivityHeatmap dailyActivity={summary.dailyActivity} />
+      </section>
 
-      <section>
+      <section id="historial" aria-label="Detalle de entrenamientos completados" className="scroll-mt-24">
         <h2 className="mb-4 font-display text-xl font-extrabold">Mi historial</h2>
         {completed.length === 0 ? (
           <div className="card p-8 text-center">
