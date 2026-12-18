@@ -109,6 +109,12 @@ async function seed() {
       level: "Inicial",
       objective: "Full Body / Fuerza",
       categories: ["Full Body", "Fuerza"],
+      exercises: [
+        { name: "Sentadilla", sets: 4 },
+        { name: "Peso muerto rumano", sets: 3 },
+        { name: "Zancadas", sets: 3 },
+        { name: "Plancha", sets: 3 },
+      ],
       order: 1,
     },
     {
@@ -121,14 +127,65 @@ async function seed() {
       level: "Inicial",
       objective: "Full Body / Fuerza",
       categories: ["Full Body", "Fuerza"],
+      exercises: [
+        { name: "Press militar", sets: 4 },
+        { name: "Remo con mancuerna", sets: 3 },
+        { name: "Flexiones", sets: 3 },
+        { name: "Abdominales", sets: 3 },
+      ],
       order: 2,
     },
   ]);
 
   await Routine.bulkCreate([
-    { subPackId: inicial3.id, title: "Dia 1", durationMinutes: 45, equipment: "Mancuernas + colchoneta", level: "Inicial", objective: "Full Body / Fuerza", categories: ["Full Body"], order: 1 },
-    { subPackId: inicial3.id, title: "Dia 2", durationMinutes: 45, equipment: "Mancuernas + colchoneta", level: "Inicial", objective: "Full Body / Fuerza", categories: ["Full Body"], order: 2 },
-    { subPackId: inicial3.id, title: "Dia 3", durationMinutes: 45, equipment: "Mancuernas + colchoneta", level: "Inicial", objective: "Full Body / Fuerza", categories: ["Full Body"], order: 3 },
+    {
+      subPackId: inicial3.id,
+      title: "Dia 1",
+      durationMinutes: 45,
+      equipment: "Mancuernas + colchoneta",
+      level: "Inicial",
+      objective: "Full Body / Fuerza",
+      categories: ["Full Body"],
+      exercises: [
+        { name: "Sentadilla", sets: 4 },
+        { name: "Press banca", sets: 3 },
+        { name: "Remo con mancuerna", sets: 3 },
+        { name: "Plancha", sets: 3 },
+      ],
+      order: 1,
+    },
+    {
+      subPackId: inicial3.id,
+      title: "Dia 2",
+      durationMinutes: 45,
+      equipment: "Mancuernas + colchoneta",
+      level: "Inicial",
+      objective: "Full Body / Fuerza",
+      categories: ["Full Body"],
+      exercises: [
+        { name: "Peso muerto rumano", sets: 4 },
+        { name: "Press militar", sets: 3 },
+        { name: "Zancadas", sets: 3 },
+        { name: "Abdominales", sets: 3 },
+      ],
+      order: 2,
+    },
+    {
+      subPackId: inicial3.id,
+      title: "Dia 3",
+      durationMinutes: 45,
+      equipment: "Mancuernas + colchoneta",
+      level: "Inicial",
+      objective: "Full Body / Fuerza",
+      categories: ["Full Body"],
+      exercises: [
+        { name: "Hip thrust", sets: 4 },
+        { name: "Flexiones", sets: 3 },
+        { name: "Curl de biceps", sets: 3 },
+        { name: "Elevaciones laterales", sets: 3 },
+      ],
+      order: 3,
+    },
   ]);
 
   // --- Pack: Running ---
@@ -154,9 +211,51 @@ async function seed() {
   });
 
   await Routine.bulkCreate([
-    { subPackId: runningBase.id, title: "Dia 1", durationMinutes: 30, equipment: "Zapatillas", level: "Inicial", objective: "Resistencia", categories: ["Running"], order: 1 },
-    { subPackId: runningBase.id, title: "Dia 2", durationMinutes: 30, equipment: "Zapatillas", level: "Inicial", objective: "Resistencia", categories: ["Running"], order: 2 },
-    { subPackId: runningBase.id, title: "Dia 3", durationMinutes: 35, equipment: "Zapatillas", level: "Inicial", objective: "Resistencia", categories: ["Running"], order: 3 },
+    {
+      subPackId: runningBase.id,
+      title: "Dia 1",
+      durationMinutes: 30,
+      equipment: "Zapatillas",
+      level: "Inicial",
+      objective: "Resistencia",
+      categories: ["Running"],
+      exercises: [
+        { name: "Entrada en calor", sets: 1 },
+        { name: "Trote continuo", sets: 1 },
+        { name: "Caminata de recuperación", sets: 1 },
+      ],
+      order: 1,
+    },
+    {
+      subPackId: runningBase.id,
+      title: "Dia 2",
+      durationMinutes: 30,
+      equipment: "Zapatillas",
+      level: "Inicial",
+      objective: "Resistencia",
+      categories: ["Running"],
+      exercises: [
+        { name: "Entrada en calor", sets: 1 },
+        { name: "Series de trote", sets: 4 },
+        { name: "Caminata de recuperación", sets: 1 },
+      ],
+      order: 2,
+    },
+    {
+      subPackId: runningBase.id,
+      title: "Dia 3",
+      durationMinutes: 35,
+      equipment: "Zapatillas",
+      level: "Inicial",
+      objective: "Resistencia",
+      categories: ["Running"],
+      exercises: [
+        { name: "Entrada en calor", sets: 1 },
+        { name: "Trote continuo", sets: 1 },
+        { name: "Estiramiento final", sets: 1 },
+      ],
+      order: 3,
+    },
   ]);
 
   console.log("✅ Seed completo");

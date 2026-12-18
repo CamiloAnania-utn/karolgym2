@@ -95,7 +95,7 @@ karolgym/
 - **User**: cuenta de usuaria o administradora; guarda autenticación, rol y perfil.
 - **Pack**: agrupador general de un programa; no tiene precio propio.
 - **SubPack**: versión comprable del pack. Define precio, nivel, días por semana y publicación.
-- **Routine**: día de entrenamiento asociado a un subpack, normalmente con un único video completo. `order` es el número de día y no se repite dentro del mismo subpack (índice único en base).
+- **Routine**: día de entrenamiento asociado a un subpack, normalmente con un único video completo. `order` es el número de día y no se repite dentro del mismo subpack (índice único en base). `exercises` guarda la lista planificada (`[{ name, sets }]`) que precarga el modo entreno.
 - **Purchase**: compra pendiente, confirmada o rechazada. Al confirmarla se habilita el acceso. Guarda `couponId` si aplicó un cupón con descuento, `transferProofUrl` y `transferSentAt` cuando la usuaria avisa que transfirió.
 - **UserPack**: derecho de acceso de una usuaria a un subpack; pueden coexistir varios activos.
 - **FreeContent**: contenido gratuito. Sus metadatos son públicos, pero el listado nunca expone `videoUrl` y reproducir el video requiere sesión.
@@ -117,6 +117,7 @@ Reglas importantes:
 - Los cupones se previsualizan antes de comprar y su descuento nunca supera el precio base. La validación y el consumo de usos son atómicos (transacción con lock); si la compra se rechaza, se devuelve el uso.
 - El listado público de contenido gratuito no incluye `videoUrl`; el detalle solo lo entrega con sesión (`attachUserIfPresent`).
 - Registrar un entreno con `POST /api/cuenta/historial` no duplica la misma rutina el mismo día y valida existencia y acceso.
+- Los checks públicos requieren un texto no vacío (se recorta antes de guardar); el muro de comunidad excluye notas vacías. Un check privado puede no tener texto.
 
 ## Endpoints de la API
 
@@ -284,13 +285,14 @@ npm run preview           # Servir el build localmente
 - Las asociaciones de Sequelize se centralizan en `backend/src/models/index.js`.
 - Los cambios de esquema deben hacerse con migraciones, nunca habilitando `sequelize.sync()` en producción.
 - El backend usa `asyncHandler` en las rutas y un manejador central que traduce errores de negocio (`err.status`), validación/unique de Sequelize y JSON inválido a 400/404/409 en lugar de 500.
-- El entreno guiado (`WorkoutSession.jsx`) guarda borrador en `localStorage` (`karolgym_workout_${user.id}_${routine.id}`), permite eliminar series, inicia el descanso al completar una serie, avisa con sonido Web Audio + vibración al terminar, y muestra un resumen con volumen/comparaciones y comentario opcional antes de guardar.
+- El entreno guiado (`WorkoutSession.jsx`) arranca con los ejercicios y series definidos en `routine.exercises` (los carga el admin en la rutina), los completa con el historial de la semana anterior sin pisar lo que la usuaria ya escribió, guarda borrador en `localStorage` (`karolgym_workout_${user.id}_${routine.id}`), permite eliminar series, inicia el descanso al completar una serie, avisa con sonido Web Audio + vibración al terminar, y muestra un resumen con volumen/comparaciones y comentario opcional antes de guardar. Si una rutina vieja no tiene ejercicios configurados, cae al historial previo o permite agregarlos a mano.
 - La duración preferida de descanso se persiste por usuaria en `localStorage` (`karolgym_rest_seconds_${user.id}`).
+- Las transiciones suaves del entreno y de los checks usan clases `.animate-fade-in`, `.animate-slide-up`, `.animate-card-in` y `.animate-pop-in` definidas en `index.css`, respetando `prefers-reduced-motion`.
 - No hay pruebas automatizadas, linting ni formateo configurados. Como verificación mínima, ejecutar `npm run build` en frontend y comprobar `/api/health` junto con el flujo manual afectado.
 
 ## Precauciones y funcionalidades pendientes
 
-- Leer `backend/MIGRATIONS.md` antes de migrar. En una base Neon ya existente, la migración inicial debe marcarse como aplicada; en bases nuevas se ejecuta normalmente. `create-coupons` sí debe correr si falta la tabla `coupons`; la unicidad de `(subPackId, order)` requiere que no haya duplicados previos.
+- Leer `backend/MIGRATIONS.md` antes de migrar. En una base Neon ya existente, la migración inicial debe marcarse como aplicada; en bases nuevas se ejecuta normalmente. `create-coupons` sí debe correr si falta la tabla `coupons`; la unicidad de `(subPackId, order)` requiere que no haya duplicados previos. La migración de ejercicios de rutina agrega `routines.exercises` con `[]` por defecto: las rutinas existentes deben completarse desde el panel de admin.
 - `npm run seed` utiliza `sync({ force: true })` y **elimina todos los datos**. `npm run seed:users` agrega alumnas demo sin borrar.
 - Mercado Pago y su webhook aún no están integrados; las transferencias dependen de revisión manual. El aviso de transferencia se registra con `transferSentAt` aunque no se adjunte comprobante.
 - Videos, imágenes y comprobantes se almacenan como URLs; no existe todavía subida de archivos.

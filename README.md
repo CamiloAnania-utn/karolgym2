@@ -119,7 +119,8 @@ karolgym/
 - **SubPack** = la versión comprable (ej. "Inicial — 2 días"). Tiene precio, nivel y días/semana propios.
 - **Routine** = un día de entrenamiento = **un solo video** ya editado con todo adentro. El campo
   `order` identifica el día dentro del subpack y es único por subpack (el día 1 es la vista previa
-  gratis; las demás requieren el pack activo).
+  gratis; las demás requieren el pack activo). `exercises` guarda la lista planificada
+  (`[{ name, sets }]`) que se precarga al iniciar el modo entreno.
 - **RoutineWeightLog** = series registradas por ejercicio con peso, repeticiones y número de serie;
   alimentan el entreno guiado y la comparación semanal.
 - **Purchase** → cuando se confirma (manual para transferencia, o automática si se integra el webhook
@@ -139,12 +140,13 @@ Lo que ya funciona de punta a punta: registro/login, navegación de contenido gr
 login para reproducir, catálogo de packs → subpacks → rutinas, compra (Mercado Pago queda como
 integración pendiente — el flujo de transferencia es 100% funcional con confirmación manual desde el
 panel), cupones con validación atómica, activación automática de packs, cuenta de usuario completa,
-"Mis compras" con seguimiento de transferencias, entreno guiado con series editables/eliminables,
-descanso configurable con alarma sonora y vibración al terminar, resumen final con volumen y
-comparaciones divertidas, comentario de desempeño en el historial, caminatas con cronómetro, checks
-con muro de comunidad, solicitud de personalizados, y el panel de administración con CRUD completo de
-packs/subpacks/rutinas/contenido gratis (con orden validado), gestión de compras, usuarios y
-estadísticas.
+"Mis compras" con seguimiento de transferencias, entreno guiado que arranca con los ejercicios y
+series planificados en la rutina, con series editables/eliminables, descanso configurable con alarma
+sonora y vibración al terminar, resumen final con volumen y comparación ilustrada, comentario de
+desempeño en el historial, transiciones suaves, caminatas con cronómetro, checks con muro de
+comunidad (sin textos vacíos), solicitud de personalizados, y el panel de administración con CRUD
+completo de packs/subpacks/rutinas (incluidos ejercicios y series por día, con orden validado),
+contenido gratis, gestión de compras, usuarios y estadísticas.
 
 Quedan como siguientes pasos (señalados también en el documento original como decisiones pendientes):
 

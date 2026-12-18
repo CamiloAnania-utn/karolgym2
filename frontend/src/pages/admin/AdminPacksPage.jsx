@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import api from "../../api/client";
+import Icon from "../../components/Icon";
 
 function formErrorMessage(err, fallback) {
   return err?.response?.data?.error || fallback;
@@ -263,7 +264,7 @@ function RoutineRowAdmin({ routine, onRefresh }) {
       <div className="flex items-center justify-between gap-4">
         <div>
           <p className="font-semibold text-sm">Día {routine.order} · {routine.title}</p>
-          <p className="text-xs text-cream-muted">{routine.durationMinutes ? `${routine.durationMinutes} min` : "Sin duración"} {routine.videoUrl ? "· video cargado" : "· sin video"}</p>
+          <p className="text-xs text-cream-muted">{routine.durationMinutes ? `${routine.durationMinutes} min` : "Sin duración"} {routine.videoUrl ? "· video cargado" : "· sin video"} · {routine.exercises?.length || 0} ejercicios</p>
         </div>
         <div className="flex gap-2 shrink-0">
           <button onClick={duplicate} className="btn-ghost !px-3 !py-1 text-xs">Duplicar</button>
@@ -403,12 +404,18 @@ function RoutineForm({ initial, onSave, onCancel }) {
     objective: initial?.objective || "",
     order: initial?.order ?? "",
     categories: (initial?.categories || []).join(", "),
+    exercises: Array.isArray(initial?.exercises)
+      ? initial.exercises.map((exercise) => ({ name: exercise.name || "", sets: String(exercise.sets ?? 4) }))
+      : [],
   });
   const { saving, error, handleSubmit } = useFormSubmit(onSave, () => {
     const payload = {
       ...form,
       categories: form.categories.split(",").map((c) => c.trim()).filter(Boolean),
       durationMinutes: form.durationMinutes === "" ? undefined : Number(form.durationMinutes),
+      exercises: form.exercises
+        .map((exercise) => ({ name: exercise.name.trim(), sets: Number(exercise.sets) }))
+        .filter((exercise) => exercise.name),
     };
     if (payload.durationMinutes === undefined) delete payload.durationMinutes;
     const order = normalizeOrder(form.order);
@@ -416,6 +423,21 @@ function RoutineForm({ initial, onSave, onCancel }) {
     else payload.order = order;
     return payload;
   });
+
+  function updateExercise(index, field, value) {
+    setForm((current) => ({
+      ...current,
+      exercises: current.exercises.map((exercise, position) => position === index ? { ...exercise, [field]: value } : exercise),
+    }));
+  }
+
+  function addExercise() {
+    setForm((current) => ({ ...current, exercises: [...current.exercises, { name: "", sets: "4" }] }));
+  }
+
+  function removeExercise(index) {
+    setForm((current) => ({ ...current, exercises: current.exercises.filter((_, position) => position !== index) }));
+  }
 
   return (
     <form onSubmit={handleSubmit} className="space-y-3 bg-ink p-4">
@@ -439,6 +461,50 @@ function RoutineForm({ initial, onSave, onCancel }) {
       </div>
       <input className="input" placeholder="Objetivo" value={form.objective} onChange={(e) => setForm({ ...form, objective: e.target.value })} />
       <input className="input" placeholder="Categorías separadas por coma" value={form.categories} onChange={(e) => setForm({ ...form, categories: e.target.value })} />
+
+      <div className="rounded-2xl border border-ink-line bg-ink-raised/60 p-3">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-extrabold uppercase tracking-wide text-coral">Ejercicios y series</p>
+            <p className="mt-0.5 text-[10px] text-cream-muted">Se cargan automáticamente cuando la usuaria inicia el entreno.</p>
+          </div>
+          <button type="button" onClick={addExercise} className="btn-ghost shrink-0 !px-3 !py-1.5 text-xs">
+            <Icon name="plus" size={14} /> Agregar
+          </button>
+        </div>
+        {form.exercises.length === 0 && (
+          <p className="mt-3 rounded-xl bg-ink-surface px-3 py-2 text-xs text-cream-muted">Sin ejercicios cargados. Agregá los que forman parte de este día.</p>
+        )}
+        <div className="mt-3 space-y-2">
+          {form.exercises.map((exercise, index) => (
+            <div key={index} className="grid grid-cols-[1fr_84px_34px] items-center gap-2">
+              <input
+                className="input !py-2 text-sm"
+                maxLength={120}
+                placeholder={`Ejercicio ${index + 1}`}
+                aria-label={`Nombre del ejercicio ${index + 1}`}
+                value={exercise.name}
+                onChange={(e) => updateExercise(index, "name", e.target.value)}
+              />
+              <input
+                type="number"
+                min="1"
+                max="20"
+                step="1"
+                className="input !py-2 text-center text-sm"
+                aria-label={`Series del ejercicio ${index + 1}`}
+                title="Cantidad de series"
+                value={exercise.sets}
+                onChange={(e) => updateExercise(index, "sets", e.target.value)}
+              />
+              <button type="button" onClick={() => removeExercise(index)} className="flex h-9 w-9 items-center justify-center rounded-xl text-cream-muted hover:bg-coral/10 hover:text-coral" aria-label={`Quitar ejercicio ${index + 1}`}>
+                <Icon name="trash" size={15} />
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+
       {error && <p role="alert" className="rounded-xl bg-coral/10 p-3 text-xs font-semibold text-coral-dim">{error}</p>}
       <div className="flex gap-2">
         <button type="submit" disabled={saving} className="btn-primary !py-2 text-sm">{saving ? "Guardando…" : "Guardar"}</button>

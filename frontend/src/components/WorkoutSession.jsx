@@ -21,13 +21,14 @@ function emptySet(previous = null) {
   };
 }
 
-function newExercise(name, previousLogs = [], restSeconds = DEFAULT_REST) {
+function newExercise(name, previousLogs = [], restSeconds = DEFAULT_REST, setCount = null) {
   const ordered = [...previousLogs].sort((a, b) => {
     const dateDifference = new Date(a.performedAt) - new Date(b.performedAt);
     return dateDifference || (Number(a.setNumber) || 0) - (Number(b.setNumber) || 0);
   });
   const last = ordered[ordered.length - 1];
-  const count = Math.max(DEFAULT_SETS, ordered.length);
+  const fallbackCount = Math.max(DEFAULT_SETS, ordered.length);
+  const count = Number.isInteger(setCount) && setCount > 0 ? setCount : fallbackCount;
   return {
     id: uid(),
     name,
@@ -38,6 +39,65 @@ function newExercise(name, previousLogs = [], restSeconds = DEFAULT_REST) {
     restEnded: false,
     sets: Array.from({ length: count }, (_, index) => emptySet(ordered[index] || last)),
   };
+}
+
+function routineExerciseConfigs(routine) {
+  const list = Array.isArray(routine?.exercises) ? routine.exercises : [];
+  return list
+    .map((item) => {
+      const name = String(item?.name || "").trim();
+      const sets = Number(item?.sets);
+      return name && Number.isInteger(sets) && sets >= 1 && sets <= 20 ? { name, sets } : null;
+    })
+    .filter(Boolean);
+}
+
+function buildInitialExercises(routine, restSeconds) {
+  return routineExerciseConfigs(routine).map(({ name, sets }) => newExercise(name, [], restSeconds, sets));
+}
+
+function groupPreviousLogs(logs) {
+  const groups = new Map();
+  for (const log of logs || []) {
+    const key = String(log.exerciseName || "").trim().toLocaleLowerCase("es");
+    if (!key) continue;
+    if (!groups.has(key)) groups.set(key, { name: log.exerciseName, logs: [] });
+    groups.get(key).logs.push(log);
+  }
+  return groups;
+}
+
+function previousLabel(log) {
+  return `${Number(log.weightKg)} kg × ${log.repetitions || "—"}`;
+}
+
+// Completa los valores vacios de la sesion con lo levantado la semana anterior,
+// sin pisar nada que la usuaria ya haya escrito.
+function applyPreviousLogs(exercises, logs) {
+  const groups = groupPreviousLogs(logs);
+  return exercises.map((exercise) => {
+    const group = groups.get(String(exercise.name || "").trim().toLocaleLowerCase("es"));
+    if (!group) return exercise;
+    const ordered = [...group.logs].sort((a, b) => {
+      const dateDifference = new Date(a.performedAt) - new Date(b.performedAt);
+      return dateDifference || (Number(a.setNumber) || 0) - (Number(b.setNumber) || 0);
+    });
+    const last = ordered[ordered.length - 1];
+    return {
+      ...exercise,
+      sets: exercise.sets.map((set, index) => {
+        const log = ordered[index] || last;
+        if (!log) return set;
+        const untouched = !set.done && (set.kg === "" || set.kg === undefined) && (set.reps === "" || set.reps === undefined);
+        return {
+          ...set,
+          previous: previousLabel(log),
+          kg: untouched ? String(Number(log.weightKg)) : set.kg,
+          reps: untouched && log.repetitions ? String(log.repetitions) : set.reps,
+        };
+      }),
+    };
+  });
 }
 
 function normalizeSession(session, fallbackRest) {
@@ -144,7 +204,15 @@ export default function WorkoutSession({ routine, onExit, onFinish }) {
   })();
   const savedDraft = useRef(readDraft(storageKey, initialRestPreference));
   const [restPreference, setRestPreference] = useState(initialRestPreference);
-  const [session, setSession] = useState(() => savedDraft.current || { startedAt: Date.now(), exercises: [] });
+  const [session, setSession] = useState(() => {
+    const plannedExercises = buildInitialExercises(routine, initialRestPreference);
+    if (savedDraft.current) {
+      return savedDraft.current.exercises.length
+        ? savedDraft.current
+        : { ...savedDraft.current, exercises: plannedExercises };
+    }
+    return { startedAt: Date.now(), exercises: plannedExercises };
+  });
   const [newExerciseName, setNewExerciseName] = useState("");
   const [showExerciseForm, setShowExerciseForm] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -171,18 +239,22 @@ export default function WorkoutSession({ routine, onExit, onFinish }) {
   }, [session, storageKey]);
 
   useEffect(() => {
-    if (savedDraft.current) return;
     api.get(`/cuenta/rutinas/${routine.id}/pesos`)
       .then((res) => {
-        const groups = new Map();
-        res.data.previousWeek.forEach((log) => {
-          const key = log.exerciseName.trim().toLocaleLowerCase("es");
-          if (!groups.has(key)) groups.set(key, { name: log.exerciseName, logs: [] });
-          groups.get(key).logs.push(log);
+        const logs = res.data.previousWeek || [];
+        setSession((current) => {
+          if (current.exercises.length) {
+            return { ...current, exercises: applyPreviousLogs(current.exercises, logs) };
+          }
+          // Compatibilidad con rutinas viejas sin ejercicios configurados:
+          // si hay historial, lo usamos como punto de partida.
+          const groups = groupPreviousLogs(logs);
+          if (!groups.size) return current;
+          return {
+            ...current,
+            exercises: [...groups.values()].map((group) => newExercise(group.name, group.logs, initialRestPreference)),
+          };
         });
-        setSession((current) => current.exercises.length
-          ? current
-          : { ...current, exercises: [...groups.values()].map((group) => newExercise(group.name, group.logs, initialRestPreference)) });
       })
       .catch(() => {});
   }, [routine.id]);
@@ -433,7 +505,7 @@ export default function WorkoutSession({ routine, onExit, onFinish }) {
   }
 
   return (
-    <div className="fixed inset-0 z-[70] overflow-y-auto bg-ink text-cream">
+    <div className="fixed inset-0 z-[70] overflow-y-auto bg-ink text-cream animate-fade-in">
       <header className="sticky top-0 z-30 border-b border-ink-line bg-ink/95 backdrop-blur-xl">
         <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <button onClick={() => onExit(true)} className="flex min-h-11 items-center gap-2 rounded-full px-2 text-sm font-bold text-cream-muted hover:text-coral"><Icon name="chevron-down" /> Minimizar</button>
@@ -457,12 +529,12 @@ export default function WorkoutSession({ routine, onExit, onFinish }) {
         {error && !summaryOpen && <p role="alert" className="mt-4 rounded-2xl bg-coral/10 p-4 text-sm font-semibold text-coral-dim">{error}</p>}
 
         <div className="mt-5 space-y-4">
-          {session.exercises.map((exercise) => {
+          {session.exercises.map((exercise, exerciseIndex) => {
             const restRemaining = exercise.restEndsAt ? Math.max(0, Math.ceil((exercise.restEndsAt - now) / 1000)) : 0;
             const restSeconds = Number(exercise.restSeconds) || restPreference;
             const restOptions = [...new Set([...REST_OPTIONS, restSeconds])].sort((a, b) => a - b);
             return (
-              <section key={exercise.id} className="card overflow-hidden shadow-none">
+              <section key={exercise.id} className="card animate-card-in overflow-hidden shadow-none" style={{ animationDelay: `${Math.min(exerciseIndex, 8) * 55}ms` }}>
                 <div className="flex items-center justify-between gap-3 border-b border-ink-line p-4">
                   <p className="font-subtitle text-sm font-bold text-coral sm:text-base">{exercise.name}</p>
                   <button onClick={() => removeExercise(exercise.id)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-cream-muted hover:bg-coral/10 hover:text-coral" aria-label={`Quitar ${exercise.name}`}>×</button>
@@ -487,7 +559,7 @@ export default function WorkoutSession({ routine, onExit, onFinish }) {
                   <button onClick={() => updateExercise(exercise.id, (current) => ({ ...current, showNote: !current.showNote }))} className="rounded-full bg-ink-raised px-3 py-2 text-xs font-bold text-cream-muted"><Icon name="clipboard" size={14} className="mr-1 inline" /> Nota</button>
                 </div>
                 {exercise.restEnded && !restRemaining && (
-                  <p className="mx-3 mt-2 rounded-xl bg-moss/10 px-3 py-2 text-xs font-semibold text-moss">Descanso listo, ¡seguí con la próxima serie!</p>
+                  <p className="mx-3 mt-2 rounded-xl bg-moss/10 px-3 py-2 text-xs font-semibold text-moss animate-fade-in">Descanso listo, ¡seguí con la próxima serie!</p>
                 )}
                 {exercise.showNote && <textarea className="input mx-3 mt-3 !w-[calc(100%-1.5rem)]" rows={2} placeholder="Notas del ejercicio…" value={exercise.note} onChange={(event) => updateExercise(exercise.id, (current) => ({ ...current, note: event.target.value }))} />}
 
@@ -496,12 +568,12 @@ export default function WorkoutSession({ routine, onExit, onFinish }) {
                     <span>Serie</span><span>Anterior</span><span>KG</span><span>Reps</span><span /><span />
                   </div>
                   {exercise.sets.map((set, index) => (
-                    <div key={set.id} className={`grid grid-cols-[22px_1fr_54px_46px_32px_28px] items-center gap-1 rounded-xl px-1 py-2 sm:grid-cols-[35px_1fr_90px_75px_40px_36px] sm:gap-1.5 ${set.done ? "bg-moss/5" : ""}`}>
+                    <div key={set.id} className={`grid grid-cols-[22px_1fr_54px_46px_32px_28px] items-center gap-1 rounded-xl px-1 py-2 transition-colors duration-300 sm:grid-cols-[35px_1fr_90px_75px_40px_36px] sm:gap-1.5 ${set.done ? "bg-moss/5" : ""}`}>
                       <span className="text-center text-xs font-bold">{index + 1}</span>
                       <span className="truncate text-[10px] text-cream-muted sm:text-xs">{set.previous}</span>
                       <input type="number" min="0" max="500" step="0.5" aria-label={`Kilos serie ${index + 1}`} className="w-full rounded-lg border border-ink-line bg-white/70 px-1.5 py-2 text-center text-xs font-bold outline-none focus:border-coral" value={set.kg} onChange={(event) => updateSet(exercise.id, set.id, "kg", event.target.value)} />
                       <input type="number" min="1" max="1000" step="1" aria-label={`Repeticiones serie ${index + 1}`} className="w-full rounded-lg border border-ink-line bg-white/70 px-1.5 py-2 text-center text-xs font-bold outline-none focus:border-coral" value={set.reps} onChange={(event) => updateSet(exercise.id, set.id, "reps", event.target.value)} />
-                      <button onClick={() => toggleSet(exercise.id, set.id)} className={`flex h-8 w-8 items-center justify-center rounded-xl border ${set.done ? "border-moss bg-moss text-white" : "border-ink-line text-cream-muted hover:border-coral hover:text-coral"}`} aria-label={set.done ? `Desmarcar serie ${index + 1}` : `Completar serie ${index + 1}`}><Icon name="check" size={16} /></button>
+                      <button onClick={() => toggleSet(exercise.id, set.id)} className={`flex h-8 w-8 items-center justify-center rounded-xl border transition-all duration-200 active:scale-90 ${set.done ? "border-moss bg-moss text-white" : "border-ink-line text-cream-muted hover:border-coral hover:text-coral"}`} aria-label={set.done ? `Desmarcar serie ${index + 1}` : `Completar serie ${index + 1}`}><Icon name="check" size={16} /></button>
                       <button onClick={() => removeSet(exercise.id, set.id)} className="flex h-8 w-7 items-center justify-center rounded-xl text-cream-muted hover:bg-coral/10 hover:text-coral" aria-label={`Eliminar serie ${index + 1}`}><Icon name="trash" size={15} /></button>
                     </div>
                   ))}
@@ -529,8 +601,8 @@ export default function WorkoutSession({ routine, onExit, onFinish }) {
       </main>
 
       {summaryOpen && (
-        <div className="fixed inset-0 z-[80] flex items-start justify-center overflow-y-auto bg-ink/85 p-3 backdrop-blur-sm sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-labelledby="workout-summary-title">
-          <div className="w-full max-w-lg rounded-[26px] border border-ink-line bg-ink-surface p-5 text-cream shadow-float sm:p-7">
+        <div className="fixed inset-0 z-[80] flex items-start justify-center overflow-y-auto bg-ink/85 p-3 backdrop-blur-sm sm:items-center sm:p-6 animate-fade-in" role="dialog" aria-modal="true" aria-labelledby="workout-summary-title">
+          <div className="w-full max-w-lg rounded-[26px] border border-ink-line bg-ink-surface p-5 text-cream shadow-float animate-pop-in sm:p-7">
             <div className="text-center">
               <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-moss/15 text-moss"><Icon name="check" size={28} /></span>
               <p className="mt-4 text-[10px] font-extrabold uppercase tracking-[0.2em] text-coral">Entrenamiento terminado</p>

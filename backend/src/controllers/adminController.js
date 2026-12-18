@@ -28,6 +28,28 @@ function parseBoolean(value) {
   return typeof value === "boolean" ? value : null;
 }
 
+// Ejercicios planificados de una rutina: [{ name, sets }]. Se guardan como JSONB.
+const MAX_ROUTINE_EXERCISES = 40;
+const MAX_ROUTINE_SETS = 20;
+
+function parseRoutineExercises(value) {
+  if (!Array.isArray(value)) throw withStatus("Los ejercicios deben ser una lista", 400);
+  if (value.length > MAX_ROUTINE_EXERCISES) {
+    throw withStatus(`La rutina no puede tener más de ${MAX_ROUTINE_EXERCISES} ejercicios`, 400);
+  }
+  return value.map((item, index) => {
+    const name = String(item?.name || "").trim();
+    if (!name || name.length > 120) {
+      throw withStatus(`El ejercicio ${index + 1} necesita un nombre válido (hasta 120 caracteres)`, 400);
+    }
+    const sets = Number(item?.sets);
+    if (!Number.isInteger(sets) || sets < 1 || sets > MAX_ROUTINE_SETS) {
+      throw withStatus(`El ejercicio "${name}" debe tener entre 1 y ${MAX_ROUTINE_SETS} series`, 400);
+    }
+    return { name, sets };
+  });
+}
+
 async function nextOrder(Model, where) {
   const max = await Model.max("order", { where });
   return (Number.isFinite(Number(max)) ? Number(max) : 0) + 1;
@@ -209,6 +231,7 @@ exports.deleteSubPack = async (req, res) => {
 exports.createRoutine = async (req, res) => {
   const {
     subPackId, title, videoUrl, description, durationMinutes, equipment, level, objective, categories, order,
+    exercises,
   } = req.body;
   const cleanTitle = String(title || "").trim();
   if (!subPackId || !cleanTitle) return badRequest(res, "Faltan datos obligatorios");
@@ -230,6 +253,7 @@ exports.createRoutine = async (req, res) => {
     if (!Number.isInteger(duration) || duration < 0 || duration > 1000) return badRequest(res, "La duración debe ser un entero válido");
   }
   if (categories !== undefined && !Array.isArray(categories)) return badRequest(res, "Las categorías deben ser una lista");
+  const routineExercises = exercises === undefined ? [] : parseRoutineExercises(exercises);
 
   const routine = await Routine.create({
     subPackId,
@@ -241,6 +265,7 @@ exports.createRoutine = async (req, res) => {
     level: level || null,
     objective: objective || null,
     categories: categories || [],
+    exercises: routineExercises,
     order: parsedOrder,
   });
   res.status(201).json({ routine });
@@ -271,6 +296,9 @@ exports.updateRoutine = async (req, res) => {
   if (req.body.categories !== undefined) {
     if (!Array.isArray(req.body.categories)) return badRequest(res, "Las categorías deben ser una lista");
     routine.categories = req.body.categories;
+  }
+  if (req.body.exercises !== undefined) {
+    routine.exercises = parseRoutineExercises(req.body.exercises);
   }
   if (req.body.order !== undefined) {
     const parsedOrder = parseOrder(req.body.order, { min: 1 });
@@ -318,6 +346,7 @@ exports.duplicateSubPack = async (req, res) => {
       level: r.level,
       objective: r.objective,
       categories: r.categories,
+      exercises: r.exercises,
       order: r.order,
     })));
   }
@@ -341,6 +370,7 @@ exports.duplicateRoutine = async (req, res) => {
     level: routine.level,
     objective: routine.objective,
     categories: routine.categories,
+    exercises: routine.exercises,
     order,
   });
 

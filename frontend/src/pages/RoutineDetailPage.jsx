@@ -122,6 +122,24 @@ export default function RoutineDetailPage() {
         </section>
       )}
 
+      {routine.exercises?.length > 0 && (
+        <section className="mt-8">
+          <h2 className="font-display text-xl font-extrabold">Ejercicios de hoy</h2>
+          <p className="mt-1 text-sm text-cream-muted">Ya están cargados en tu entreno con la cantidad de series de cada uno.</p>
+          <div className="mt-4 grid gap-2 sm:grid-cols-2">
+            {routine.exercises.map((exercise, index) => (
+              <div key={`${exercise.name}-${index}`} className="card animate-card-in flex items-center justify-between gap-3 p-3 shadow-none" style={{ animationDelay: `${Math.min(index, 8) * 45}ms` }}>
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-coral/10 text-xs font-bold text-coral">{index + 1}</span>
+                  <p className="truncate text-sm font-semibold">{exercise.name}</p>
+                </div>
+                <span className="badge shrink-0 border-ink-line bg-ink-surface text-cream-muted">{exercise.sets} series</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       <div className="mt-8">
         {completed ? (
           <div className="card border-moss/25 bg-moss/5 p-6 text-center">

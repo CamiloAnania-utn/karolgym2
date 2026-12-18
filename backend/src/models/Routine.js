@@ -12,6 +12,9 @@ const Routine = sequelize.define("Routine", {
   level: { type: DataTypes.STRING, allowNull: true },
   objective: { type: DataTypes.STRING, allowNull: true },
   categories: { type: DataTypes.ARRAY(DataTypes.STRING), defaultValue: [] },
+  // Ejercicios planificados por la entrenadora: [{ name, sets }].
+  // El modo entreno los usa para arrancar con la lista y la cantidad de series ya cargadas.
+  exercises: { type: DataTypes.JSONB, allowNull: false, defaultValue: [] },
   order: { type: DataTypes.INTEGER, defaultValue: 0 },
 }, {
   tableName: "routines",
