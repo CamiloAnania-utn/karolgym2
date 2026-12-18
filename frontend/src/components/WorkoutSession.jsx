@@ -75,6 +75,36 @@ function formatTimer(seconds) {
   return hours ? `${hours}:${minutes}:${secs}` : `${minutes}:${secs}`;
 }
 
+// Misma validacion que aplica el backend, pero con un mensaje claro por ejercicio/serie.
+function validateSet(set, exerciseName, setNumber) {
+  const name = String(exerciseName || "Ejercicio").trim() || "Ejercicio";
+  if (set.kg === "" || set.reps === "" || set.kg === null || set.kg === undefined || set.reps === null || set.reps === undefined) {
+    return `En ${name}, serie ${setNumber}: completá kilos y repeticiones. Para peso corporal usá 0 kg.`;
+  }
+  const weightKg = Number(set.kg);
+  if (!Number.isFinite(weightKg) || weightKg < 0 || weightKg > 500) {
+    return `En ${name}, serie ${setNumber}: los kilos tienen que estar entre 0 y 500.`;
+  }
+  const repetitions = Number(set.reps);
+  if (!Number.isInteger(repetitions) || repetitions < 1 || repetitions > 1000) {
+    return `En ${name}, serie ${setNumber}: las repeticiones tienen que ser un número entero entre 1 y 1000.`;
+  }
+  return null;
+}
+
+function findCompletedSetError(exercises) {
+  for (const exercise of exercises) {
+    let setNumber = 0;
+    for (const set of exercise.sets || []) {
+      if (!set.done) continue;
+      setNumber += 1;
+      const message = validateSet(set, exercise.name, setNumber);
+      if (message) return message;
+    }
+  }
+  return null;
+}
+
 const WEIGHT_ANALOGIES = [
   { id: "elephant", minKg: 6000, unitKg: 6000, one: "un elefante adulto", many: "{n} elefantes adultos" },
   { id: "car", minKg: 1500, unitKg: 1500, one: "un auto chico", many: "{n} autos chicos" },
@@ -267,9 +297,13 @@ export default function WorkoutSession({ routine, onExit, onFinish }) {
     const set = exercise?.sets.find((item) => item.id === setId);
     if (!set) return;
     const completing = !set.done;
-    if (completing && (set.kg === "" || set.reps === "" || Number(set.kg) < 0 || Number(set.reps) < 1)) {
-      setError("Completá kilos y repeticiones antes de marcar la serie. Para peso corporal usá 0 kg.");
-      return;
+    if (completing) {
+      const setNumber = exercise.sets.findIndex((item) => item.id === setId) + 1;
+      const validationError = validateSet(set, exercise.name, setNumber);
+      if (validationError) {
+        setError(validationError);
+        return;
+      }
     }
     setError("");
     const restSeconds = Number(exercise?.restSeconds) || restPreference || DEFAULT_REST;
@@ -343,6 +377,11 @@ export default function WorkoutSession({ routine, onExit, onFinish }) {
       setError("Marcá al menos una serie como completada para terminar el entreno.");
       return;
     }
+    const validationError = findCompletedSetError(session.exercises);
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
     setError("");
     setSummaryDuration(Math.max(0, Math.round((Date.now() - session.startedAt) / 1000)));
     setSummaryOpen(true);
@@ -352,6 +391,11 @@ export default function WorkoutSession({ routine, onExit, onFinish }) {
     if (!completedSets.length) {
       setError("Marcá al menos una serie como completada para terminar el entreno.");
       setSummaryOpen(false);
+      return;
+    }
+    const validationError = findCompletedSetError(session.exercises);
+    if (validationError) {
+      setError(validationError);
       return;
     }
     setSaving(true);

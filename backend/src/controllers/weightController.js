@@ -98,15 +98,23 @@ exports.finishWorkout = async (req, res) => {
   }
 
   const normalizedSets = [];
-  for (const [index, set] of req.body.sets.entries()) {
-    const exerciseName = String(set.exerciseName || "").trim();
+  for (const [index, set] of (req.body.sets || []).entries()) {
+    const exerciseName = String(set?.exerciseName || "").trim();
+    const position = index + 1;
+    if (!exerciseName || exerciseName.length > 120) {
+      return res.status(400).json({ error: `La serie ${position} necesita un nombre de ejercicio válido (hasta 120 caracteres).` });
+    }
     const weightKg = Number(set.weightKg);
+    if (!Number.isFinite(weightKg) || weightKg < 0 || weightKg > 500) {
+      return res.status(400).json({ error: `La serie ${position} de ${exerciseName} tiene un peso inválido: tiene que estar entre 0 y 500 kg.` });
+    }
     const repetitions = Number(set.repetitions);
+    if (!Number.isInteger(repetitions) || repetitions < 1 || repetitions > 1000) {
+      return res.status(400).json({ error: `La serie ${position} de ${exerciseName} tiene repeticiones inválidas: tienen que ser un número entero entre 1 y 1000.` });
+    }
     const setNumber = Number(set.setNumber);
-    if (!exerciseName || exerciseName.length > 120 || !Number.isFinite(weightKg) || weightKg < 0 || weightKg > 500
-      || !Number.isInteger(repetitions) || repetitions < 1 || repetitions > 1000
-      || !Number.isInteger(setNumber) || setNumber < 1 || setNumber > 100) {
-      return res.status(400).json({ error: `La serie ${index + 1} tiene datos inválidos` });
+    if (!Number.isInteger(setNumber) || setNumber < 1 || setNumber > 100) {
+      return res.status(400).json({ error: `La serie ${position} de ${exerciseName} tiene un número de serie inválido.` });
     }
     normalizedSets.push({ exerciseName, weightKg, repetitions, setNumber });
   }
