@@ -27,6 +27,7 @@ Su modelo de negocio combina contenido abierto para captar usuarias, productos d
 - **PostgreSQL 14+** como base de datos relacional.
 - **JSON Web Token** para autenticación y **bcryptjs** para hash de contraseñas.
 - **CORS**, **dotenv** y **Multer** (instalado, pero la carga de archivos aún no está implementada).
+- Middlewares propios: `auth.js` (JWT/roles), `security.js` (cabeceras y rate limit en memoria) y `asyncHandler.js` (envuelve handlers async para el manejo central de errores).
 - CommonJS en todo el backend.
 
 ## Arquitectura general
@@ -56,8 +57,8 @@ karolgym/
 │   ├── src/
 │   │   ├── config/              # Conexión Sequelize y configuración de CLI
 │   │   ├── controllers/         # Lógica HTTP de cada recurso
-│   │   ├── middleware/auth.js   # Autenticación y autorización
-│   │   ├── models/              # Modelos y asociaciones Sequelize
+│   │   ├── middleware/          # auth.js, security.js (cabeceras/rate limit), asyncHandler.js
+│   │   ├── models/              # Modelos y asociaciones Sequelize (incluye RoutineWeightLog)
 │   │   ├── routes/              # Definición de endpoints
 │   │   ├── seed/                # Datos demo destructivos para desarrollo
 │   │   ├── services/            # Precios/cupones y progreso
@@ -94,24 +95,28 @@ karolgym/
 - **User**: cuenta de usuaria o administradora; guarda autenticación, rol y perfil.
 - **Pack**: agrupador general de un programa; no tiene precio propio.
 - **SubPack**: versión comprable del pack. Define precio, nivel, días por semana y publicación.
-- **Routine**: día de entrenamiento asociado a un subpack, normalmente con un único video completo.
-- **Purchase**: compra pendiente, confirmada o rechazada. Al confirmarla se habilita el acceso.
+- **Routine**: día de entrenamiento asociado a un subpack, normalmente con un único video completo. `order` es el número de día y no se repite dentro del mismo subpack (índice único en base).
+- **Purchase**: compra pendiente, confirmada o rechazada. Al confirmarla se habilita el acceso. Guarda `couponId` si aplicó un cupón con descuento, `transferProofUrl` y `transferSentAt` cuando la usuaria avisa que transfirió.
 - **UserPack**: derecho de acceso de una usuaria a un subpack; pueden coexistir varios activos.
-- **FreeContent**: contenido gratuito. Sus metadatos son públicos, pero reproducir el video requiere sesión.
-- **Favorite**, **CompletedWorkout** y **NotificationSetting**: favoritos, historial/progreso y recordatorios.
+- **FreeContent**: contenido gratuito. Sus metadatos son públicos, pero el listado nunca expone `videoUrl` y reproducir el video requiere sesión.
+- **Favorite**, **CompletedWorkout** y **NotificationSetting**: favoritos, historial/progreso y recordatorios. `CompletedWorkout` guarda `completedAt`, `durationSeconds` y `comment`.
 - **Walk**: caminatas con duración y métricas de actividad.
 - **Check**: publicaciones privadas o visibles en el muro de comunidad.
 - **PersonalizedRequest**: solicitud y revisión de planes personalizados 1:1.
 - **Coupon**: descuentos porcentuales o fijos, vigencia, estado y límite de usos.
+- **RoutineWeightLog**: series registradas por rutina/ejercicio con `weightKg`, `repetitions`, `setNumber` y `performedAt`; alimentan el entreno guiado y la comparación semanal.
 
 Reglas importantes:
 
 - La relación principal del catálogo es `Pack -> SubPack -> Routine`.
+- El `order` de rutinas es único por subpack (validación en controlador + índice único en base); si no se envía, se asigna el siguiente número libre. En subpacks también se valida que el orden no se repita dentro del pack.
 - Los precios se calculan en el servidor; el cliente no determina el importe final.
 - La primera rutina (`order === 1`) funciona como vista previa, pero requiere cuenta para reproducirse.
-- Las demás rutinas requieren un `UserPack` activo.
-- Las compras comienzan como pendientes y la confirmación administrativa crea el acceso al pack.
-- Los cupones se previsualizan antes de comprar y su descuento nunca supera el precio base.
+- Las demás rutinas requieren un `UserPack` activo. Lo mismo aplica a registrar pesos, terminar un entreno y marcar completado en el historial.
+- Las compras comienzan como pendientes y la confirmación administrativa crea el acceso al pack. No se puede confirmar una compra rechazada ni rechazar una confirmada.
+- Los cupones se previsualizan antes de comprar y su descuento nunca supera el precio base. La validación y el consumo de usos son atómicos (transacción con lock); si la compra se rechaza, se devuelve el uso.
+- El listado público de contenido gratuito no incluye `videoUrl`; el detalle solo lo entrega con sesión (`attachUserIfPresent`).
+- Registrar un entreno con `POST /api/cuenta/historial` no duplica la misma rutina el mismo día y valida existencia y acceso.
 
 ## Endpoints de la API
 
@@ -146,8 +151,8 @@ Leyenda de acceso:
 
 | Método | Endpoint | Acceso | Función |
 |---|---|---|---|
-| GET | `/api/contenido-gratis` | Público | Listar contenido; admite filtro por categoría |
-| GET | `/api/contenido-gratis/:id` | Opcional | Ver detalle; el video requiere sesión |
+| GET | `/api/contenido-gratis` | Público | Listar contenido; admite filtro por categoría; nunca incluye `videoUrl` |
+| GET | `/api/contenido-gratis/:id` | Opcional | Ver detalle; el `videoUrl` solo se entrega con sesión |
 
 ### Compras y cupones
 
@@ -155,8 +160,8 @@ Leyenda de acceso:
 |---|---|---|---|
 | POST | `/api/compras/previsualizar-precio` | Usuario | Calcular precio y validar cupón |
 | POST | `/api/compras` | Usuario | Crear una compra pendiente |
-| POST | `/api/compras/:id/transferencia-enviada` | Usuario | Informar/enviar comprobante de transferencia |
-| GET | `/api/compras/mias` | Usuario | Consultar compras propias |
+| POST | `/api/compras/:id/transferencia-enviada` | Usuario | Marcar transferencia enviada (acepta `transferProofUrl` opcional) y guardar `transferSentAt` |
+| GET | `/api/compras/mias` | Usuario | Consultar compras propias con subpack, pack y cupón |
 
 ### Cuenta, favoritos y progreso
 
@@ -169,10 +174,15 @@ Leyenda de acceso:
 | GET | `/api/cuenta/favoritos` | Usuario | Listar favoritos |
 | POST | `/api/cuenta/favoritos` | Usuario | Agregar favorito |
 | DELETE | `/api/cuenta/favoritos/:id` | Usuario | Eliminar favorito |
-| GET | `/api/cuenta/historial` | Usuario | Consultar entrenamientos completados |
-| POST | `/api/cuenta/historial` | Usuario | Registrar una rutina completada |
-| GET | `/api/cuenta/progreso` | Usuario | Obtener totales, actividad y racha |
+| GET | `/api/cuenta/historial` | Usuario | Consultar entrenamientos completados con duración y comentario |
+| POST | `/api/cuenta/historial` | Usuario | Registrar una rutina completada (valida acceso y evita duplicados del día) |
+| PUT | `/api/cuenta/historial/:id/comentario` | Usuario | Editar el comentario de desempeño de un entreno propio |
+| GET | `/api/cuenta/progreso` | Usuario | Obtener totales, actividad y racha de semanas consecutivas |
 | GET | `/api/cuenta/siguiente-rutina` | Usuario | Sugerir la próxima rutina |
+| GET | `/api/cuenta/rutinas/:routineId/pesos` | Usuario | Listar pesos de la semana actual y anterior de una rutina accesible |
+| POST | `/api/cuenta/rutinas/:routineId/pesos` | Usuario | Registrar un peso manual (asigna `setNumber` automático) |
+| POST | `/api/cuenta/rutinas/:routineId/entreno` | Usuario | Finalizar entreno: guarda series, `CompletedWorkout` con duración y comentario |
+| DELETE | `/api/cuenta/pesos/:id` | Usuario | Eliminar un registro de peso propio |
 
 ### Caminatas, comunidad y personalizados
 
@@ -203,9 +213,9 @@ Todos estos endpoints requieren acceso **Admin**.
 | POST | `/api/admin/rutinas/:id/duplicar` | Duplicar rutina |
 | GET/POST | `/api/admin/contenido-gratis` | Listar / crear contenido gratuito |
 | PUT/DELETE | `/api/admin/contenido-gratis/:id` | Editar / eliminar contenido gratuito |
-| GET | `/api/admin/compras` | Listar y filtrar compras |
-| POST | `/api/admin/compras/:id/confirmar` | Confirmar compra y habilitar pack |
-| POST | `/api/admin/compras/:id/rechazar` | Rechazar compra |
+| GET | `/api/admin/compras` | Listar y filtrar compras (incluye cupón y aviso de transferencia) |
+| POST | `/api/admin/compras/:id/confirmar` | Confirmar compra pendiente y habilitar pack (409 si ya estaba confirmada/rechazada) |
+| POST | `/api/admin/compras/:id/rechazar` | Rechazar compra pendiente y devolver el uso del cupón (409 si ya estaba confirmada/rechazada) |
 | GET | `/api/admin/usuarios` | Listar usuarias |
 | GET | `/api/admin/usuarios/:id` | Ver detalle y actividad de una usuaria |
 | POST | `/api/admin/usuarios/toggle-pack` | Activar o desactivar acceso a un pack |
@@ -220,7 +230,7 @@ Todos estos endpoints requieren acceso **Admin**.
 
 - **Públicas**: `/`, `/gratis`, `/gratis/:id`, `/packs`, `/packs/:slug`, `/sub-packs/:id`, `/personalizados`, `/ingresar` y `/crear-cuenta`.
 - **Con sesión**: `/rutinas/:id`, `/checkout/:subPackId` y `/cuenta`.
-- **Cuenta**: `/cuenta/packs`, `/cuenta/calendario`, `/cuenta/favoritos`, `/cuenta/historial`, `/cuenta/caminatas` y `/cuenta/checks`.
+- **Cuenta**: `/cuenta`, `/cuenta/packs`, `/cuenta/compras`, `/cuenta/calendario`, `/cuenta/favoritos`, `/cuenta/historial`, `/cuenta/caminatas` y `/cuenta/checks`.
 - **Administración**: `/admin`, `/admin/packs`, `/admin/contenido-gratis`, `/admin/compras`, `/admin/cupones`, `/admin/usuarios` y `/admin/personalizados`.
 
 `ProtectedRoute` conserva la ubicación de origen para volver después del login. `AdminRoute` exige rol administrador. La autorización real de videos, compras y datos siempre debe mantenerse también en el backend.
@@ -273,14 +283,18 @@ npm run preview           # Servir el build localmente
 - La identidad visual usa fondos `ink`, acentos `coral`, precios `gold`, éxitos `moss` y texto `cream`.
 - Las asociaciones de Sequelize se centralizan en `backend/src/models/index.js`.
 - Los cambios de esquema deben hacerse con migraciones, nunca habilitando `sequelize.sync()` en producción.
+- El backend usa `asyncHandler` en las rutas y un manejador central que traduce errores de negocio (`err.status`), validación/unique de Sequelize y JSON inválido a 400/404/409 en lugar de 500.
+- El entreno guiado (`WorkoutSession.jsx`) guarda borrador en `localStorage` (`karolgym_workout_${user.id}_${routine.id}`), permite eliminar series, inicia el descanso al completar una serie, avisa con sonido Web Audio + vibración al terminar, y muestra un resumen con volumen/comparaciones y comentario opcional antes de guardar.
+- La duración preferida de descanso se persiste por usuaria en `localStorage` (`karolgym_rest_seconds_${user.id}`).
 - No hay pruebas automatizadas, linting ni formateo configurados. Como verificación mínima, ejecutar `npm run build` en frontend y comprobar `/api/health` junto con el flujo manual afectado.
 
 ## Precauciones y funcionalidades pendientes
 
-- Leer `backend/MIGRATIONS.md` antes de migrar. En una base Neon ya existente, la migración inicial debe marcarse como aplicada; en bases nuevas se ejecuta normalmente.
-- `npm run seed` utiliza `sync({ force: true })` y **elimina todos los datos**.
-- Mercado Pago y su webhook aún no están integrados; las transferencias dependen de revisión manual.
+- Leer `backend/MIGRATIONS.md` antes de migrar. En una base Neon ya existente, la migración inicial debe marcarse como aplicada; en bases nuevas se ejecuta normalmente. `create-coupons` sí debe correr si falta la tabla `coupons`; la unicidad de `(subPackId, order)` requiere que no haya duplicados previos.
+- `npm run seed` utiliza `sync({ force: true })` y **elimina todos los datos**. `npm run seed:users` agrega alumnas demo sin borrar.
+- Mercado Pago y su webhook aún no están integrados; las transferencias dependen de revisión manual. El aviso de transferencia se registra con `transferSentAt` aunque no se adjunte comprobante.
 - Videos, imágenes y comprobantes se almacenan como URLs; no existe todavía subida de archivos.
 - El calendario agrupa rutinas activas, pero todavía no asigna automáticamente entrenamientos a fechas.
 - Las preferencias de notificaciones se guardan, pero no hay envío real de emails o push.
 - Las métricas de caminatas se estiman desde el tiempo transcurrido; no hay medición GPS o de sensores.
+- El aviso sonoro/vibración del descanso funciona con la pestaña activa; en segundo plano depende del navegador.

@@ -1,26 +1,101 @@
+const { Op } = require("sequelize");
 const slugify = require("slugify");
 const {
-  Pack, SubPack, Routine, FreeContent, Purchase, UserPack, User,
+  sequelize, Pack, SubPack, Routine, FreeContent, Purchase, UserPack, User,
   PersonalizedRequest, CompletedWorkout, Favorite, Coupon,
 } = require("../models");
+
+const LEVELS = ["inicial", "intermedio", "avanzado"];
+const REQUEST_STATUSES = ["pendiente", "aprobado", "rechazado", "activo"];
+const DISCOUNT_TYPES = ["porcentaje", "fijo"];
+
+function badRequest(res, message, status = 400) {
+  return res.status(status).json({ error: message });
+}
+
+function withStatus(message, status) {
+  const error = new Error(message);
+  error.status = status;
+  return error;
+}
+
+function parseOrder(value, { min = 0 } = {}) {
+  const number = Number(value);
+  return Number.isInteger(number) && number >= min && number <= 9999 ? number : null;
+}
+
+function parseBoolean(value) {
+  return typeof value === "boolean" ? value : null;
+}
+
+async function nextOrder(Model, where) {
+  const max = await Model.max("order", { where });
+  return (Number.isFinite(Number(max)) ? Number(max) : 0) + 1;
+}
+
+async function assertUniqueRoutineOrder(subPackId, order, excludeId = null) {
+  const where = { subPackId, order };
+  if (excludeId) where.id = { [Op.ne]: excludeId };
+  const existing = await Routine.findOne({ where });
+  if (existing) throw withStatus("Ya existe una rutina con ese orden en esta versión", 409);
+}
+
+async function assertUniqueSubPackOrder(packId, order, excludeId = null) {
+  const where = { packId, order };
+  if (excludeId) where.id = { [Op.ne]: excludeId };
+  const existing = await SubPack.findOne({ where });
+  if (existing) throw withStatus("Ya existe una versión con ese orden en este pack", 409);
+}
 
 // ---- Packs ----
 exports.createPack = async (req, res) => {
   const { name, description, coverImageUrl, isPublished, order } = req.body;
-  const slug = slugify(name, { lower: true, strict: true });
-  const pack = await Pack.create({ name, slug, description, coverImageUrl, isPublished, order });
+  const cleanName = String(name || "").trim();
+  if (!cleanName || cleanName.length > 120) return badRequest(res, "Ingresá un nombre válido");
+  let parsedOrder;
+  if (order === undefined || order === null || order === "") parsedOrder = await nextOrder(Pack, {});
+  else {
+    parsedOrder = parseOrder(order, { min: 0 });
+    if (parsedOrder === null) return badRequest(res, "El orden debe ser un número entero mayor o igual a 0");
+  }
+  const published = isPublished === undefined ? false : parseBoolean(isPublished);
+  if (published === null) return badRequest(res, "isPublished debe ser verdadero o falso");
+
+  const slug = slugify(cleanName, { lower: true, strict: true });
+  const pack = await Pack.create({
+    name: cleanName,
+    slug,
+    description: description || null,
+    coverImageUrl: coverImageUrl || null,
+    isPublished: published,
+    order: parsedOrder,
+  });
   res.status(201).json({ pack });
 };
 
 exports.updatePack = async (req, res) => {
   const pack = await Pack.findByPk(req.params.id);
-  if (!pack) return res.status(404).json({ error: "No encontrado" });
+  if (!pack) return badRequest(res, "No encontrado", 404);
   const { name, description, coverImageUrl, isPublished, order } = req.body;
-  if (name) { pack.name = name; pack.slug = slugify(name, { lower: true, strict: true }); }
-  if (description !== undefined) pack.description = description;
-  if (coverImageUrl !== undefined) pack.coverImageUrl = coverImageUrl;
-  if (isPublished !== undefined) pack.isPublished = isPublished;
-  if (order !== undefined) pack.order = order;
+
+  if (name !== undefined) {
+    const cleanName = String(name).trim();
+    if (!cleanName || cleanName.length > 120) return badRequest(res, "Ingresá un nombre válido");
+    pack.name = cleanName;
+    pack.slug = slugify(cleanName, { lower: true, strict: true });
+  }
+  if (description !== undefined) pack.description = description || null;
+  if (coverImageUrl !== undefined) pack.coverImageUrl = coverImageUrl || null;
+  if (isPublished !== undefined) {
+    const published = parseBoolean(isPublished);
+    if (published === null) return badRequest(res, "isPublished debe ser verdadero o falso");
+    pack.isPublished = published;
+  }
+  if (order !== undefined) {
+    const parsedOrder = parseOrder(order, { min: 0 });
+    if (parsedOrder === null) return badRequest(res, "El orden debe ser un número entero mayor o igual a 0");
+    pack.order = parsedOrder;
+  }
   await pack.save();
   res.json({ pack });
 };
@@ -32,8 +107,12 @@ exports.deletePack = async (req, res) => {
 
 exports.listAllPacks = async (req, res) => {
   const packs = await Pack.findAll({
-    include: [{ model: SubPack, as: "subPacks", include: [{ model: Routine, as: "routines" }] }],
-    order: [["order", "ASC"]],
+    include: [{
+      model: SubPack,
+      as: "subPacks",
+      include: [{ model: Routine, as: "routines", separate: true, order: [["order", "ASC"]] }],
+    }],
+    order: [["order", "ASC"], [{ model: SubPack, as: "subPacks" }, "order", "ASC"]],
   });
   res.json({ packs });
 };
@@ -41,24 +120,82 @@ exports.listAllPacks = async (req, res) => {
 // ---- SubPacks ----
 exports.createSubPack = async (req, res) => {
   const { packId, name, level, daysPerWeek, price, description, objective, isPublished, order } = req.body;
-  if (!packId || !name || !level || !daysPerWeek || price === undefined) {
-    return res.status(400).json({ error: "Faltan datos obligatorios" });
+  const cleanName = String(name || "").trim();
+  if (!packId || !cleanName) return badRequest(res, "Faltan datos obligatorios");
+  if (!LEVELS.includes(level)) return badRequest(res, "El nivel no es válido");
+  const days = Number(daysPerWeek);
+  if (!Number.isInteger(days) || days < 1 || days > 7) return badRequest(res, "Los días por semana deben ser un entero entre 1 y 7");
+  const amount = Number(price);
+  if (!Number.isFinite(amount) || amount < 0 || amount > 99999999) return badRequest(res, "Ingresá un precio válido");
+
+  const pack = await Pack.findByPk(packId);
+  if (!pack) return badRequest(res, "Pack no encontrado", 404);
+
+  let parsedOrder;
+  if (order === undefined || order === null || order === "") parsedOrder = await nextOrder(SubPack, { packId });
+  else {
+    parsedOrder = parseOrder(order, { min: 1 });
+    if (parsedOrder === null) return badRequest(res, "El orden debe ser un número entero mayor o igual a 1");
   }
-  const slug = slugify(name, { lower: true, strict: true });
+  await assertUniqueSubPackOrder(packId, parsedOrder);
+
+  const published = isPublished === undefined ? false : parseBoolean(isPublished);
+  if (published === null) return badRequest(res, "isPublished debe ser verdadero o falso");
+
+  const slug = slugify(cleanName, { lower: true, strict: true });
   const subPack = await SubPack.create({
-    packId, name, slug, level, daysPerWeek, price, description, objective, isPublished, order,
+    packId,
+    name: cleanName,
+    slug,
+    level,
+    daysPerWeek: days,
+    price: amount,
+    description: description || null,
+    objective: objective || null,
+    isPublished: published,
+    order: parsedOrder,
   });
   res.status(201).json({ subPack });
 };
 
 exports.updateSubPack = async (req, res) => {
   const subPack = await SubPack.findByPk(req.params.id);
-  if (!subPack) return res.status(404).json({ error: "No encontrado" });
+  if (!subPack) return badRequest(res, "No encontrado", 404);
   const fields = ["name", "level", "daysPerWeek", "price", "description", "objective", "isPublished", "order"];
-  fields.forEach((f) => {
-    if (req.body[f] !== undefined) subPack[f] = req.body[f];
-  });
-  if (req.body.name) subPack.slug = slugify(req.body.name, { lower: true, strict: true });
+
+  if (req.body.name !== undefined) {
+    const cleanName = String(req.body.name).trim();
+    if (!cleanName || cleanName.length > 120) return badRequest(res, "Ingresá un nombre válido");
+    subPack.name = cleanName;
+    subPack.slug = slugify(cleanName, { lower: true, strict: true });
+  }
+  if (req.body.level !== undefined) {
+    if (!LEVELS.includes(req.body.level)) return badRequest(res, "El nivel no es válido");
+    subPack.level = req.body.level;
+  }
+  if (req.body.daysPerWeek !== undefined) {
+    const days = Number(req.body.daysPerWeek);
+    if (!Number.isInteger(days) || days < 1 || days > 7) return badRequest(res, "Los días por semana deben ser un entero entre 1 y 7");
+    subPack.daysPerWeek = days;
+  }
+  if (req.body.price !== undefined) {
+    const amount = Number(req.body.price);
+    if (!Number.isFinite(amount) || amount < 0 || amount > 99999999) return badRequest(res, "Ingresá un precio válido");
+    subPack.price = amount;
+  }
+  if (req.body.description !== undefined) subPack.description = req.body.description || null;
+  if (req.body.objective !== undefined) subPack.objective = req.body.objective || null;
+  if (req.body.isPublished !== undefined) {
+    const published = parseBoolean(req.body.isPublished);
+    if (published === null) return badRequest(res, "isPublished debe ser verdadero o falso");
+    subPack.isPublished = published;
+  }
+  if (req.body.order !== undefined) {
+    const parsedOrder = parseOrder(req.body.order, { min: 1 });
+    if (parsedOrder === null) return badRequest(res, "El orden debe ser un número entero mayor o igual a 1");
+    if (parsedOrder !== subPack.order) await assertUniqueSubPackOrder(subPack.packId, parsedOrder, subPack.id);
+    subPack.order = parsedOrder;
+  }
   await subPack.save();
   res.json({ subPack });
 };
@@ -70,21 +207,77 @@ exports.deleteSubPack = async (req, res) => {
 
 // ---- Routines (rutina = un video por dia) ----
 exports.createRoutine = async (req, res) => {
-  const { subPackId, title, videoUrl, description, durationMinutes, equipment, level, objective, categories, order } = req.body;
-  if (!subPackId || !title) return res.status(400).json({ error: "Faltan datos obligatorios" });
-  const routine = await Routine.create({
+  const {
     subPackId, title, videoUrl, description, durationMinutes, equipment, level, objective, categories, order,
+  } = req.body;
+  const cleanTitle = String(title || "").trim();
+  if (!subPackId || !cleanTitle) return badRequest(res, "Faltan datos obligatorios");
+
+  const subPack = await SubPack.findByPk(subPackId);
+  if (!subPack) return badRequest(res, "Subpack no encontrado", 404);
+
+  let parsedOrder;
+  if (order === undefined || order === null || order === "") parsedOrder = await nextOrder(Routine, { subPackId });
+  else {
+    parsedOrder = parseOrder(order, { min: 1 });
+    if (parsedOrder === null) return badRequest(res, "El orden debe ser un número entero mayor o igual a 1");
+  }
+  await assertUniqueRoutineOrder(subPackId, parsedOrder);
+
+  let duration = null;
+  if (durationMinutes !== undefined && durationMinutes !== null && durationMinutes !== "") {
+    duration = Number(durationMinutes);
+    if (!Number.isInteger(duration) || duration < 0 || duration > 1000) return badRequest(res, "La duración debe ser un entero válido");
+  }
+  if (categories !== undefined && !Array.isArray(categories)) return badRequest(res, "Las categorías deben ser una lista");
+
+  const routine = await Routine.create({
+    subPackId,
+    title: cleanTitle,
+    videoUrl: videoUrl || null,
+    description: description || null,
+    durationMinutes: duration,
+    equipment: equipment || null,
+    level: level || null,
+    objective: objective || null,
+    categories: categories || [],
+    order: parsedOrder,
   });
   res.status(201).json({ routine });
 };
 
 exports.updateRoutine = async (req, res) => {
   const routine = await Routine.findByPk(req.params.id);
-  if (!routine) return res.status(404).json({ error: "No encontrado" });
-  const fields = ["title", "videoUrl", "description", "durationMinutes", "equipment", "level", "objective", "categories", "order"];
-  fields.forEach((f) => {
-    if (req.body[f] !== undefined) routine[f] = req.body[f];
-  });
+  if (!routine) return badRequest(res, "No encontrado", 404);
+
+  if (req.body.title !== undefined) {
+    const cleanTitle = String(req.body.title).trim();
+    if (!cleanTitle || cleanTitle.length > 160) return badRequest(res, "Ingresá un título válido");
+    routine.title = cleanTitle;
+  }
+  if (req.body.videoUrl !== undefined) routine.videoUrl = req.body.videoUrl || null;
+  if (req.body.description !== undefined) routine.description = req.body.description || null;
+  if (req.body.durationMinutes !== undefined) {
+    if (req.body.durationMinutes === null || req.body.durationMinutes === "") routine.durationMinutes = null;
+    else {
+      const duration = Number(req.body.durationMinutes);
+      if (!Number.isInteger(duration) || duration < 0 || duration > 1000) return badRequest(res, "La duración debe ser un entero válido");
+      routine.durationMinutes = duration;
+    }
+  }
+  if (req.body.equipment !== undefined) routine.equipment = req.body.equipment || null;
+  if (req.body.level !== undefined) routine.level = req.body.level || null;
+  if (req.body.objective !== undefined) routine.objective = req.body.objective || null;
+  if (req.body.categories !== undefined) {
+    if (!Array.isArray(req.body.categories)) return badRequest(res, "Las categorías deben ser una lista");
+    routine.categories = req.body.categories;
+  }
+  if (req.body.order !== undefined) {
+    const parsedOrder = parseOrder(req.body.order, { min: 1 });
+    if (parsedOrder === null) return badRequest(res, "El orden debe ser un número entero mayor o igual a 1");
+    if (parsedOrder !== routine.order) await assertUniqueRoutineOrder(routine.subPackId, parsedOrder, routine.id);
+    routine.order = parsedOrder;
+  }
   await routine.save();
   res.json({ routine });
 };
@@ -97,8 +290,9 @@ exports.deleteRoutine = async (req, res) => {
 // ---- Duplicar ----
 exports.duplicateSubPack = async (req, res) => {
   const subPack = await SubPack.findByPk(req.params.id, { include: [{ model: Routine, as: "routines" }] });
-  if (!subPack) return res.status(404).json({ error: "No encontrado" });
+  if (!subPack) return badRequest(res, "No encontrado", 404);
 
+  const order = await nextOrder(SubPack, { packId: subPack.packId });
   const copy = await SubPack.create({
     packId: subPack.packId,
     name: `${subPack.name} (copia)`,
@@ -109,10 +303,11 @@ exports.duplicateSubPack = async (req, res) => {
     description: subPack.description,
     objective: subPack.objective,
     isPublished: false,
-    order: subPack.order,
+    order,
   });
 
   if (subPack.routines?.length) {
+    // Las rutinas copiadas conservan su order dentro del NUEVO subpack (es unico alli).
     await Routine.bulkCreate(subPack.routines.map((r) => ({
       subPackId: copy.id,
       title: r.title,
@@ -132,8 +327,10 @@ exports.duplicateSubPack = async (req, res) => {
 
 exports.duplicateRoutine = async (req, res) => {
   const routine = await Routine.findByPk(req.params.id);
-  if (!routine) return res.status(404).json({ error: "No encontrado" });
+  if (!routine) return badRequest(res, "No encontrado", 404);
 
+  // No puede heredar el mismo order: se agrega al final del subpack.
+  const order = await nextOrder(Routine, { subPackId: routine.subPackId });
   const copy = await Routine.create({
     subPackId: routine.subPackId,
     title: `${routine.title} (copia)`,
@@ -144,22 +341,57 @@ exports.duplicateRoutine = async (req, res) => {
     level: routine.level,
     objective: routine.objective,
     categories: routine.categories,
-    order: routine.order,
+    order,
   });
 
   res.status(201).json({ routine: copy });
 };
 
 // ---- Contenido gratuito ----
+function freeContentFields(body, { partial = false } = {}) {
+  const fields = {};
+  if (!partial || body.title !== undefined) {
+    const title = String(body.title || "").trim();
+    if (!title || title.length > 160) return { error: "Ingresá un título válido" };
+    fields.title = title;
+  }
+  if (!partial || body.category !== undefined) {
+    const category = String(body.category || "").trim();
+    if (!category || category.length > 60) return { error: "Ingresá una categoría válida" };
+    fields.category = category;
+  }
+  if (body.videoUrl !== undefined) fields.videoUrl = body.videoUrl || null;
+  if (body.thumbnailUrl !== undefined) fields.thumbnailUrl = body.thumbnailUrl || null;
+  if (body.description !== undefined) fields.description = body.description || null;
+  if (body.durationMinutes !== undefined) {
+    if (body.durationMinutes === null || body.durationMinutes === "") fields.durationMinutes = null;
+    else {
+      const duration = Number(body.durationMinutes);
+      if (!Number.isInteger(duration) || duration < 0 || duration > 1000) return { error: "La duración debe ser un entero válido" };
+      fields.durationMinutes = duration;
+    }
+  }
+  if (body.isPublished !== undefined) {
+    const published = parseBoolean(body.isPublished);
+    if (published === null) return { error: "isPublished debe ser verdadero o falso" };
+    fields.isPublished = published;
+  }
+  return { fields };
+}
+
 exports.createFreeContent = async (req, res) => {
-  const item = await FreeContent.create(req.body);
+  const { fields, error } = freeContentFields(req.body);
+  if (error) return badRequest(res, error);
+  const item = await FreeContent.create({ ...fields, isPublished: fields.isPublished ?? false });
   res.status(201).json({ item });
 };
 
 exports.updateFreeContent = async (req, res) => {
   const item = await FreeContent.findByPk(req.params.id);
-  if (!item) return res.status(404).json({ error: "No encontrado" });
-  Object.assign(item, req.body);
+  if (!item) return badRequest(res, "No encontrado", 404);
+  const { fields, error } = freeContentFields(req.body, { partial: true });
+  if (error) return badRequest(res, error);
+  Object.assign(item, fields);
   await item.save();
   res.json({ item });
 };
@@ -179,7 +411,11 @@ exports.listAllFreeContent = async (req, res) => {
 function purchasesQuery(where) {
   return Purchase.findAll({
     where,
-    include: [{ model: User, as: "user", attributes: ["id", "name", "email"] }, { model: SubPack, as: "subPack" }],
+    include: [
+      { model: User, as: "user", attributes: ["id", "name", "email"] },
+      { model: SubPack, as: "subPack" },
+      { model: Coupon, as: "coupon", attributes: ["id", "code"] },
+    ],
     order: [["createdAt", "DESC"]],
   });
 }
@@ -192,26 +428,54 @@ exports.listPurchases = async (req, res) => {
 
 // Confirmar pago (manual, ej. transferencia verificada) -> activa el pack para el usuario.
 exports.confirmPurchase = async (req, res) => {
-  const purchase = await Purchase.findByPk(req.params.id);
-  if (!purchase) return res.status(404).json({ error: "No encontrada" });
+  const purchase = await sequelize.transaction(async (transaction) => {
+    const found = await Purchase.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
+    if (!found) throw withStatus("No encontrada", 404);
+    if (found.status === "confirmado") throw withStatus("La compra ya estaba confirmada", 409);
+    if (found.status === "rechazado") throw withStatus("No se puede confirmar una compra rechazada", 409);
 
-  purchase.status = "confirmado";
-  purchase.confirmedAt = new Date();
-  await purchase.save();
+    found.status = "confirmado";
+    found.confirmedAt = new Date();
+    await found.save({ transaction });
 
-  await UserPack.findOrCreate({
-    where: { userId: purchase.userId, subPackId: purchase.subPackId },
-    defaults: { purchaseId: purchase.id, active: true },
+    const [userPack] = await UserPack.findOrCreate({
+      where: { userId: found.userId, subPackId: found.subPackId },
+      defaults: { purchaseId: found.id, active: true, activatedAt: new Date() },
+      transaction,
+    });
+    if (!userPack.active || userPack.purchaseId !== found.id) {
+      userPack.active = true;
+      userPack.activatedAt = new Date();
+      userPack.purchaseId = found.id;
+      await userPack.save({ transaction });
+    }
+    return found;
   });
 
   res.json({ purchase });
 };
 
 exports.rejectPurchase = async (req, res) => {
-  const purchase = await Purchase.findByPk(req.params.id);
-  if (!purchase) return res.status(404).json({ error: "No encontrada" });
-  purchase.status = "rechazado";
-  await purchase.save();
+  const purchase = await sequelize.transaction(async (transaction) => {
+    const found = await Purchase.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
+    if (!found) throw withStatus("No encontrada", 404);
+    if (found.status === "confirmado") throw withStatus("No se puede rechazar una compra confirmada", 409);
+    if (found.status === "rechazado") throw withStatus("La compra ya estaba rechazada", 409);
+
+    found.status = "rechazado";
+    await found.save({ transaction });
+
+    // Si la compra habia consumido un cupon, se libera el uso.
+    if (found.couponId) {
+      await Coupon.decrement("usesCount", {
+        by: 1,
+        where: { id: found.couponId, usesCount: { [Op.gt]: 0 } },
+        transaction,
+      });
+    }
+    return found;
+  });
+
   res.json({ purchase });
 };
 
@@ -228,7 +492,7 @@ exports.getUserDetail = async (req, res) => {
   const user = await User.findByPk(req.params.id, {
     attributes: ["id", "name", "email", "role", "phone", "createdAt"],
   });
-  if (!user) return res.status(404).json({ error: "No encontrado" });
+  if (!user) return badRequest(res, "No encontrado", 404);
 
   const [activePacks, completedWorkouts, requests] = await Promise.all([
     UserPack.findAll({ where: { userId: user.id, active: true }, include: [{ model: SubPack, as: "subPack" }] }),
@@ -242,12 +506,13 @@ exports.getUserDetail = async (req, res) => {
 // Dar de baja/alta manual de un pack para un usuario (soporte).
 exports.toggleUserPack = async (req, res) => {
   const { userId, subPackId, active } = req.body;
-  if (!userId || !subPackId) return res.status(400).json({ error: "Faltan usuaria o pack" });
+  if (!userId || !subPackId) return badRequest(res, "Faltan usuaria o pack");
   const [user, subPack] = await Promise.all([User.findByPk(userId), SubPack.findByPk(subPackId)]);
-  if (!user || !subPack) return res.status(404).json({ error: "Usuaria o pack no encontrado" });
+  if (!user || !subPack) return badRequest(res, "Usuaria o pack no encontrado", 404);
 
   const [userPack] = await UserPack.findOrCreate({ where: { userId, subPackId } });
-  userPack.active = active !== undefined ? active === true : !userPack.active;
+  if (active !== undefined && typeof active !== "boolean") return badRequest(res, "active debe ser verdadero o falso");
+  userPack.active = active !== undefined ? active : !userPack.active;
   if (userPack.active) userPack.activatedAt = new Date();
   await userPack.save();
   res.json({ userPack });
@@ -279,29 +544,95 @@ exports.getPendientes = async (req, res) => {
 
 exports.updatePersonalizedRequest = async (req, res) => {
   const request = await PersonalizedRequest.findByPk(req.params.id);
-  if (!request) return res.status(404).json({ error: "No encontrada" });
+  if (!request) return badRequest(res, "No encontrada", 404);
   const { status, adminNotes } = req.body;
-  if (status) request.status = status;
-  if (adminNotes !== undefined) request.adminNotes = adminNotes;
+  if (status !== undefined) {
+    if (!REQUEST_STATUSES.includes(status)) return badRequest(res, "Estado no válido");
+    request.status = status;
+  }
+  if (adminNotes !== undefined) request.adminNotes = adminNotes || null;
   await request.save();
   res.json({ request });
 };
 
 // ---- Cupones ----
+function couponFields(body, { partial = false } = {}) {
+  const fields = {};
+  if (!partial || body.code !== undefined) {
+    if (typeof body.code !== "string" || !body.code.trim() || body.code.trim().length > 50) {
+      return { error: "Ingresá un código de cupón válido" };
+    }
+    fields.code = body.code.trim();
+  }
+  if (!partial || body.discountType !== undefined) {
+    if (!DISCOUNT_TYPES.includes(body.discountType)) return { error: "El tipo de descuento no es válido" };
+    fields.discountType = body.discountType;
+  }
+  if (!partial || body.discountValue !== undefined) {
+    const value = Number(body.discountValue);
+    if (!Number.isFinite(value) || value < 0) return { error: "Ingresá un valor de descuento válido" };
+    if (fields.discountType === "porcentaje" && value > 100) return { error: "El porcentaje no puede superar 100" };
+    fields.discountValue = value;
+  }
+  if (body.maxUses !== undefined) {
+    if (body.maxUses === null || body.maxUses === "") fields.maxUses = null;
+    else {
+      const maxUses = Number(body.maxUses);
+      if (!Number.isInteger(maxUses) || maxUses < 1 || maxUses > 1000000) return { error: "Los usos máximos deben ser un entero positivo" };
+      fields.maxUses = maxUses;
+    }
+  }
+  if (body.validUntil !== undefined) {
+    if (body.validUntil === null || body.validUntil === "") fields.validUntil = null;
+    else {
+      const date = new Date(body.validUntil);
+      if (Number.isNaN(date.getTime())) return { error: "La fecha de vencimiento no es válida" };
+      fields.validUntil = date;
+    }
+  }
+  if (body.active !== undefined) {
+    const active = parseBoolean(body.active);
+    if (active === null) return { error: "active debe ser verdadero o falso" };
+    fields.active = active;
+  }
+  return { fields };
+}
+
 exports.listCoupons = async (req, res) => {
   const items = await Coupon.findAll({ order: [["createdAt", "DESC"]] });
   res.json({ items });
 };
 
 exports.createCoupon = async (req, res) => {
-  const coupon = await Coupon.create(req.body);
+  const { fields, error } = couponFields(req.body);
+  if (error) return badRequest(res, error);
+  const existing = await Coupon.findOne({ where: { code: fields.code } });
+  if (existing) return badRequest(res, "Ya existe un cupón con ese código", 409);
+  const coupon = await Coupon.create({
+    code: fields.code,
+    discountType: fields.discountType,
+    discountValue: fields.discountValue,
+    maxUses: fields.maxUses ?? null,
+    validUntil: fields.validUntil ?? null,
+    active: fields.active ?? true,
+  });
   res.status(201).json({ coupon });
 };
 
 exports.updateCoupon = async (req, res) => {
   const coupon = await Coupon.findByPk(req.params.id);
-  if (!coupon) return res.status(404).json({ error: "No encontrado" });
-  Object.assign(coupon, req.body);
+  if (!coupon) return badRequest(res, "No encontrado", 404);
+  const { fields, error } = couponFields(req.body, { partial: true });
+  if (error) return badRequest(res, error);
+  if (fields.code && fields.code !== coupon.code) {
+    const existing = await Coupon.findOne({ where: { code: fields.code, id: { [Op.ne]: coupon.id } } });
+    if (existing) return badRequest(res, "Ya existe un cupón con ese código", 409);
+  }
+  const mergedType = fields.discountType ?? coupon.discountType;
+  const mergedValue = fields.discountValue ?? Number(coupon.discountValue);
+  if (mergedType === "porcentaje" && mergedValue > 100) return badRequest(res, "El porcentaje no puede superar 100");
+  // Lista blanca de campos: nunca se toca usesCount ni columnas internas desde req.body.
+  Object.assign(coupon, fields);
   await coupon.save();
   res.json({ coupon });
 };

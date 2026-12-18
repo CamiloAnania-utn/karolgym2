@@ -64,12 +64,27 @@ exports.createRoutineWeight = async (req, res) => {
     return res.status(400).json({ error: "La fecha del registro no es válida" });
   }
 
+  // Numero de serie automatico para los registros manuales (antes quedaba null).
+  const dayStart = new Date(performedAt);
+  dayStart.setHours(0, 0, 0, 0);
+  const dayEnd = new Date(dayStart);
+  dayEnd.setDate(dayEnd.getDate() + 1);
+  const sameDayCount = await RoutineWeightLog.count({
+    where: {
+      userId: req.user.id,
+      routineId: routine.id,
+      exerciseName,
+      performedAt: { [Op.gte]: dayStart, [Op.lt]: dayEnd },
+    },
+  });
+
   const weightLog = await RoutineWeightLog.create({
     userId: req.user.id,
     routineId: routine.id,
     exerciseName,
     weightKg,
     repetitions,
+    setNumber: sameDayCount + 1,
     performedAt,
   });
   return res.status(201).json({ weightLog });
@@ -96,14 +111,36 @@ exports.finishWorkout = async (req, res) => {
     normalizedSets.push({ exerciseName, weightKg, repetitions, setNumber });
   }
 
+  const durationSeconds = req.body.durationSeconds === undefined || req.body.durationSeconds === null || req.body.durationSeconds === ""
+    ? null
+    : Number(req.body.durationSeconds);
+  if (durationSeconds !== null && (!Number.isInteger(durationSeconds) || durationSeconds < 0 || durationSeconds > 86400)) {
+    return res.status(400).json({ error: "La duración del entrenamiento no es válida" });
+  }
+  if (req.body.comment !== undefined && req.body.comment !== null && typeof req.body.comment !== "string") {
+    return res.status(400).json({ error: "El comentario no es válido" });
+  }
+  const comment = typeof req.body.comment === "string" ? req.body.comment.trim() : "";
+  if (comment.length > 1000) {
+    return res.status(400).json({ error: "El comentario no puede superar los 1000 caracteres" });
+  }
+
+  const volumeKg = Math.round(normalizedSets.reduce((sum, set) => sum + set.weightKg * set.repetitions, 0) * 100) / 100;
+
   const result = await sequelize.transaction(async (transaction) => {
     const performedAt = new Date();
     const weightLogs = await RoutineWeightLog.bulkCreate(
       normalizedSets.map((set) => ({ ...set, userId: req.user.id, routineId: routine.id, performedAt })),
       { transaction }
     );
-    const completed = await CompletedWorkout.create({ userId: req.user.id, routineId: routine.id, completedAt: performedAt }, { transaction });
-    return { weightLogs, completed };
+    const completed = await CompletedWorkout.create({
+      userId: req.user.id,
+      routineId: routine.id,
+      completedAt: performedAt,
+      durationSeconds,
+      comment: comment || null,
+    }, { transaction });
+    return { weightLogs, completed, volumeKg };
   });
   return res.status(201).json(result);
 };

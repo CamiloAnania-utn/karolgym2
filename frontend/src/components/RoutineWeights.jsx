@@ -16,6 +16,22 @@ function weightText(log) {
   return `${Number(log.weightKg).toLocaleString("es-AR")} kg${log.repetitions ? ` × ${log.repetitions} reps` : ""}`;
 }
 
+function groupByExerciseAndDay(logs) {
+  const groups = new Map();
+  [...logs]
+    .sort((a, b) => new Date(a.performedAt) - new Date(b.performedAt))
+    .forEach((log) => {
+      const date = new Date(log.performedAt);
+      const dayKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+      const key = `${log.exerciseName.trim().toLocaleLowerCase("es")}|${dayKey}`;
+      if (!groups.has(key)) {
+        groups.set(key, { key, exerciseName: log.exerciseName, date, logs: [] });
+      }
+      groups.get(key).logs.push(log);
+    });
+  return [...groups.values()].sort((a, b) => b.date - a.date);
+}
+
 export default function RoutineWeights({ routineId }) {
   const [currentWeek, setCurrentWeek] = useState([]);
   const [previousWeek, setPreviousWeek] = useState([]);
@@ -43,6 +59,7 @@ export default function RoutineWeights({ routineId }) {
 
   const previousRecords = useMemo(() => [...bestByExercise(previousWeek).values()], [previousWeek]);
   const currentRecords = useMemo(() => bestByExercise(currentWeek), [currentWeek]);
+  const currentGroups = useMemo(() => groupByExerciseAndDay(currentWeek), [currentWeek]);
   const exerciseNames = useMemo(
     () => [...new Set([...previousWeek, ...currentWeek].map((log) => log.exerciseName))],
     [previousWeek, currentWeek]
@@ -128,17 +145,30 @@ export default function RoutineWeights({ routineId }) {
         </div>
       </div>
 
-      {currentWeek.length > 0 && (
+      {currentGroups.length > 0 && (
         <div className="mt-7">
           <h3 className="font-subtitle text-sm font-bold">Registros de esta semana</h3>
-          <div className="mt-2 divide-y divide-ink-line">
-            {currentWeek.map((log) => (
-              <div key={log.id} className="flex items-center gap-3 py-3">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold">{log.exerciseName} · {weightText(log)}</p>
-                  <p className="mt-1 text-[11px] text-cream-muted">{new Date(log.performedAt).toLocaleString("es-AR")}</p>
+          <div className="mt-3 space-y-3">
+            {currentGroups.map((group, groupIndex) => (
+              <div key={group.key} className="rounded-2xl border border-ink-line p-4">
+                <div className="flex items-baseline justify-between gap-3">
+                  <p className="font-subtitle text-sm font-bold">{group.exerciseName}</p>
+                  <p className="shrink-0 text-[11px] text-cream-muted">
+                    {group.date.toLocaleDateString("es-AR", { weekday: "short", day: "numeric", month: "short" })}
+                  </p>
                 </div>
-                <button onClick={() => deleteWeight(log.id)} className="rounded-full px-3 py-1.5 text-xs font-bold text-coral hover:bg-coral/5" aria-label={`Eliminar ${log.exerciseName}`}>Eliminar</button>
+                <div className="mt-2 divide-y divide-ink-line">
+                  {group.logs.map((log, index) => (
+                    <div key={log.id} className="flex items-center gap-3 py-2">
+                      <span className="w-14 shrink-0 text-[10px] font-bold uppercase tracking-wide text-cream-muted">Serie {log.setNumber || index + 1}</span>
+                      <p className="min-w-0 flex-1 truncate text-sm font-semibold">{weightText(log)}</p>
+                      <button onClick={() => deleteWeight(log.id)} className="shrink-0 rounded-full px-3 py-1.5 text-xs font-bold text-coral hover:bg-coral/5" aria-label={`Eliminar serie ${log.setNumber || index + 1} de ${log.exerciseName}`}>Eliminar</button>
+                    </div>
+                  ))}
+                </div>
+                {group.logs.length > 1 && (
+                  <p className="mt-1 text-[11px] text-cream-muted">{group.logs.length} series registradas · volumen {group.logs.reduce((sum, log) => sum + Number(log.weightKg) * Number(log.repetitions || 0), 0).toLocaleString("es-AR")} kg</p>
+                )}
               </div>
             ))}
           </div>

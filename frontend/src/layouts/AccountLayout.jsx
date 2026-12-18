@@ -4,6 +4,7 @@ import Icon from "../components/Icon";
 const LINKS = [
   { to: "/cuenta", label: "Mi espacio", icon: "home", end: true },
   { to: "/cuenta/packs", label: "Mis packs", icon: "pack" },
+  { to: "/cuenta/compras", label: "Mis compras", icon: "bag" },
   { to: "/cuenta/calendario", label: "Calendario", icon: "calendar" },
   { to: "/cuenta/favoritos", label: "Favoritos", icon: "heart" },
   { to: "/cuenta/historial", label: "Progreso", icon: "chart" },

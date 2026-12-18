@@ -1,3 +1,4 @@
+const { Op } = require("sequelize");
 const { UserPack, SubPack, Pack, Routine, Favorite, FreeContent, CompletedWorkout, User, NotificationSetting } = require("../models");
 const { getUserProgressSummary, getNextSuggestedRoutine } = require("../services/progressService");
 
@@ -94,8 +95,53 @@ exports.myHistory = async (req, res) => {
 exports.completeWorkout = async (req, res) => {
   const { routineId } = req.body;
   if (!routineId) return res.status(400).json({ error: "Falta routineId" });
-  const record = await CompletedWorkout.create({ userId: req.user.id, routineId });
+
+  const routine = await Routine.findByPk(routineId);
+  if (!routine) return res.status(404).json({ error: "Rutina no encontrada" });
+
+  // Misma regla de acceso que al reproducir la rutina: pack activo o Dia 1 (preview).
+  const activation = await UserPack.findOne({
+    where: { userId: req.user.id, subPackId: routine.subPackId, active: true },
+  });
+  if (!activation && routine.order !== 1) {
+    return res.status(403).json({ error: "No tenés acceso a esta rutina" });
+  }
+
+  // Evitamos duplicados infinitos: una rutina se marca como completada una vez por dia.
+  const startOfDay = new Date();
+  startOfDay.setHours(0, 0, 0, 0);
+  const endOfDay = new Date(startOfDay);
+  endOfDay.setDate(endOfDay.getDate() + 1);
+  const existing = await CompletedWorkout.findOne({
+    where: {
+      userId: req.user.id,
+      routineId: routine.id,
+      completedAt: { [Op.gte]: startOfDay, [Op.lt]: endOfDay },
+    },
+    order: [["completedAt", "DESC"]],
+  });
+  if (existing) return res.json({ completed: existing, alreadyCompleted: true });
+
+  const record = await CompletedWorkout.create({ userId: req.user.id, routineId: routine.id });
   res.status(201).json({ completed: record });
+};
+
+// Comentario de desempeño que la usuaria deja al terminar el entrenamiento.
+exports.updateWorkoutComment = async (req, res) => {
+  const record = await CompletedWorkout.findOne({ where: { id: req.params.id, userId: req.user.id } });
+  if (!record) return res.status(404).json({ error: "Entrenamiento no encontrado" });
+
+  const { comment } = req.body;
+  if (comment !== null && comment !== undefined && typeof comment !== "string") {
+    return res.status(400).json({ error: "El comentario no es válido" });
+  }
+  const normalized = typeof comment === "string" ? comment.trim() : "";
+  if (normalized.length > 1000) {
+    return res.status(400).json({ error: "El comentario no puede superar los 1000 caracteres" });
+  }
+  record.comment = normalized || null;
+  await record.save();
+  res.json({ completed: record });
 };
 
 // Resumen de progreso (total completados + racha de semanas), calculado en el backend.

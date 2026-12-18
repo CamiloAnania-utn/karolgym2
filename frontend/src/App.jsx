@@ -22,6 +22,7 @@ import MyPacksPage from "./pages/account/MyPacksPage";
 import CalendarPage from "./pages/account/CalendarPage";
 import FavoritesPage from "./pages/account/FavoritesPage";
 import HistoryPage from "./pages/account/HistoryPage";
+import MyPurchasesPage from "./pages/account/MyPurchasesPage";
 import WalksPage from "./pages/account/WalksPage";
 import ChecksPage from "./pages/account/ChecksPage";
 
@@ -65,6 +66,7 @@ export default function App() {
         >
           <Route index element={<ProfilePage />} />
           <Route path="packs" element={<MyPacksPage />} />
+          <Route path="compras" element={<MyPurchasesPage />} />
           <Route path="calendario" element={<CalendarPage />} />
           <Route path="favoritos" element={<FavoritesPage />} />
           <Route path="historial" element={<HistoryPage />} />

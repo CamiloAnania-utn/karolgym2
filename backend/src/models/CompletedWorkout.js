@@ -5,6 +5,8 @@ const sequelize = require("../config/database");
 const CompletedWorkout = sequelize.define("CompletedWorkout", {
   id: { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
   completedAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW },
+  durationSeconds: { type: DataTypes.INTEGER, allowNull: true },
+  comment: { type: DataTypes.TEXT, allowNull: true },
 }, {
   tableName: "completed_workouts",
   timestamps: true,

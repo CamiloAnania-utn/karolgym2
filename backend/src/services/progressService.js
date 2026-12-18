@@ -44,17 +44,34 @@ async function getNextSuggestedRoutine(userId) {
   return null;
 }
 
+// Racha real: semanas consecutivas (lunes a domingo) con al menos un entreno.
+// Si la semana actual todavia no tiene actividad, no se corta la racha: se cuenta
+// desde la semana anterior hacia atras.
+function startOfWeekMonday(date) {
+  const result = new Date(date);
+  result.setHours(0, 0, 0, 0);
+  const daysSinceMonday = (result.getDay() + 6) % 7;
+  result.setDate(result.getDate() - daysSinceMonday);
+  return result;
+}
+
 function computeWeekStreak(dates) {
   if (dates.length === 0) return 0;
-  const weeks = new Set(
-    dates.map((d) => {
-      const date = new Date(d);
-      const firstDayOfYear = new Date(date.getFullYear(), 0, 1);
-      const week = Math.ceil(((date - firstDayOfYear) / 86400000 + firstDayOfYear.getDay() + 1) / 7);
-      return `${date.getFullYear()}-${week}`;
-    })
-  );
-  return weeks.size;
+  const weeks = new Set(dates.map((d) => startOfWeekMonday(new Date(d)).getTime()));
+
+  let cursor = startOfWeekMonday(new Date());
+  if (!weeks.has(cursor.getTime())) {
+    cursor = new Date(cursor);
+    cursor.setDate(cursor.getDate() - 7);
+  }
+
+  let streak = 0;
+  while (weeks.has(cursor.getTime())) {
+    streak += 1;
+    cursor = new Date(cursor);
+    cursor.setDate(cursor.getDate() - 7);
+  }
+  return streak;
 }
 
 // Ultimos 84 dias (12 semanas) con { date, trained }, para el heatmap visual.

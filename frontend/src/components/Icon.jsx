@@ -31,6 +31,7 @@ const ICONS = {
   coupon: <><path d="M3 9V5h18v4a3 3 0 0 0 0 6v4H3v-4a3 3 0 0 0 0-6Z" /><path d="M13 5v14" /></>,
   bag: <><path d="M6 8h12l2 13H4L6 8Z" /><path d="M9 9V6a3 3 0 0 1 6 0v3" /></>,
   clipboard: <><rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 4V2h6v2M9 10h6M9 14h6" /></>,
+  trash: <><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" /></>,
 };
 
 export default function Icon({ name, size = 20, className = "", strokeWidth = 1.8 }) {

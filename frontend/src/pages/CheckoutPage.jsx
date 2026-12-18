@@ -12,6 +12,9 @@ export default function CheckoutPage() {
   const [method, setMethod] = useState(null);
   const [purchase, setPurchase] = useState(null);
   const [sent, setSent] = useState(false);
+  const [proofUrl, setProofUrl] = useState("");
+  const [sendingTransfer, setSendingTransfer] = useState(false);
+  const [transferError, setTransferError] = useState("");
   const [copied, setCopied] = useState("");
   const [couponInput, setCouponInput] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState(null); // code si el cupon es valido
@@ -74,8 +77,20 @@ export default function CheckoutPage() {
   const hasDiscount = finalAmount < basePrice;
 
   async function confirmTransferSent() {
-    await api.post(`/compras/${purchase.id}/transferencia-enviada`, {});
-    setSent(true);
+    if (sendingTransfer || !purchase) return;
+    setSendingTransfer(true);
+    setTransferError("");
+    try {
+      const res = await api.post(`/compras/${purchase.id}/transferencia-enviada`, {
+        transferProofUrl: proofUrl.trim() || undefined,
+      });
+      setPurchase(res.data.purchase);
+      setSent(true);
+    } catch (err) {
+      setTransferError(err.response?.data?.error || "No pudimos registrar tu aviso. Intentá de nuevo.");
+    } finally {
+      setSendingTransfer(false);
+    }
   }
 
   function copy(text, label) {
@@ -94,9 +109,17 @@ export default function CheckoutPage() {
           <p className="text-cream-muted mt-3">
             En cuanto confirmemos la transferencia vas a ver <strong className="text-cream">{subPack.name}</strong> activo en tu cuenta.
           </p>
-          <button onClick={() => navigate("/cuenta/packs")} className="btn-primary mt-6">
-            Ir a mis packs
-          </button>
+          <p className="text-sm text-cream-muted mt-2">
+            Podés seguir el estado de tu compra desde <strong className="text-cream">Mis compras</strong>.
+          </p>
+          <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-center">
+            <button onClick={() => navigate("/cuenta/compras")} className="btn-primary">
+              Ver mis compras
+            </button>
+            <button onClick={() => navigate("/cuenta/packs")} className="btn-secondary">
+              Ir a mis packs
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -208,8 +231,21 @@ export default function CheckoutPage() {
               </button>
             </div>
           </div>
-          <button onClick={confirmTransferSent} className="btn-primary w-full mt-6">
-            Ya realicé la transferencia
+          <label className="label mt-5 block" htmlFor="transfer-proof">Link del comprobante (opcional)</label>
+          <input
+            id="transfer-proof"
+            className="input"
+            type="url"
+            inputMode="url"
+            placeholder="https://... (captura o PDF de la transferencia)"
+            value={proofUrl}
+            onChange={(event) => setProofUrl(event.target.value)}
+            disabled={sendingTransfer}
+          />
+          <p className="mt-1 text-[11px] text-cream-muted">Si lo tenés a mano, pegalo acá para que podamos verificarlo más rápido.</p>
+          {transferError && <p role="alert" className="mt-3 rounded-xl bg-coral/10 p-3 text-sm font-semibold text-coral-dim">{transferError}</p>}
+          <button onClick={confirmTransferSent} disabled={sendingTransfer} className="btn-primary w-full mt-6">
+            {sendingTransfer ? "Registrando aviso…" : "Ya realicé la transferencia"}
           </button>
         </div>
       )}

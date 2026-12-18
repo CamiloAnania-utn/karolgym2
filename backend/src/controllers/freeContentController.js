@@ -1,11 +1,16 @@
 const { FreeContent } = require("../models");
 
 // Se puede listar y ver la info sin cuenta. Reproducir (videoUrl) requiere login -> ver requireAuth en la ruta.
+// El listado nunca expone videoUrl (solo se entrega en el detalle con sesion iniciada).
 exports.list = async (req, res) => {
   const { category } = req.query;
   const where = { isPublished: true };
   if (category) where.category = category;
-  const items = await FreeContent.findAll({ where, order: [["createdAt", "DESC"]] });
+  const items = await FreeContent.findAll({
+    where,
+    attributes: { exclude: ["videoUrl"] },
+    order: [["createdAt", "DESC"]],
+  });
   res.json({ items });
 };
 

@@ -28,6 +28,8 @@ User.hasMany(Purchase, { foreignKey: "userId", as: "purchases" });
 Purchase.belongsTo(User, { foreignKey: "userId", as: "user" });
 SubPack.hasMany(Purchase, { foreignKey: "subPackId", as: "purchases" });
 Purchase.belongsTo(SubPack, { foreignKey: "subPackId", as: "subPack" });
+Coupon.hasMany(Purchase, { foreignKey: "couponId", as: "purchases" });
+Purchase.belongsTo(Coupon, { foreignKey: "couponId", as: "coupon" });
 
 // User <-> SubPack activo (puede tener varios)
 User.belongsToMany(SubPack, { through: UserPack, foreignKey: "userId", otherKey: "subPackId", as: "activePacks" });

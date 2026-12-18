@@ -7,6 +7,7 @@ const Purchase = sequelize.define("Purchase", {
   paymentMethod: { type: DataTypes.ENUM("mercado_pago", "transferencia"), allowNull: false },
   status: { type: DataTypes.ENUM("pendiente", "confirmado", "rechazado"), defaultValue: "pendiente" },
   transferProofUrl: { type: DataTypes.STRING, allowNull: true },
+  transferSentAt: { type: DataTypes.DATE, allowNull: true },
   confirmedAt: { type: DataTypes.DATE, allowNull: true },
 }, {
   tableName: "purchases",

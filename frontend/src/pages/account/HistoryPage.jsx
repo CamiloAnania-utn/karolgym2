@@ -4,6 +4,15 @@ import api from "../../api/client";
 import ActivityHeatmap from "../../components/ActivityHeatmap";
 import Icon from "../../components/Icon";
 
+function formatDuration(totalSeconds) {
+  const seconds = Number(totalSeconds);
+  if (!Number.isFinite(seconds) || seconds <= 0) return null;
+  const minutes = Math.floor(seconds / 60);
+  const rest = Math.round(seconds % 60);
+  if (minutes < 1) return `${rest} s`;
+  return rest ? `${minutes} min ${rest} s` : `${minutes} min`;
+}
+
 export default function HistoryPage() {
   const [completed, setCompleted] = useState([]);
   const [summary, setSummary] = useState({ totalCompleted: 0, weekStreak: 0, dailyActivity: [] });
@@ -39,7 +48,7 @@ export default function HistoryPage() {
         <div className="card p-5">
           <Icon name="flame" className="mb-3 text-coral" />
           <p className="font-display text-3xl font-extrabold text-coral">{summary.weekStreak}</p>
-          <p className="mt-1 text-xs text-cream-muted">semanas con actividad</p>
+          <p className="mt-1 text-xs text-cream-muted">semanas seguidas con actividad</p>
         </div>
         <div className="card col-span-2 flex items-center justify-between bg-[#F3DFCD] p-5 sm:col-span-1 sm:block">
           <p className="max-w-[150px] font-display text-sm font-bold sm:mb-3">La constancia vale más que la perfección.</p>
@@ -62,16 +71,28 @@ export default function HistoryPage() {
           </div>
         ) : (
           <div className="space-y-3">
-            {completed.map((item) => (
-              <div key={item.id} className="card flex items-center gap-4 p-4 shadow-none">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-moss/10 text-moss"><Icon name="check" size={18} /></span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-display text-sm font-bold">{item.routine?.title}</p>
-                  <p className="mt-1 truncate text-xs text-cream-muted">{item.routine?.subPack?.name}</p>
+            {completed.map((item) => {
+              const duration = formatDuration(item.durationSeconds);
+              return (
+                <div key={item.id} className="card p-4 shadow-none">
+                  <div className="flex items-center gap-4">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-moss/10 text-moss"><Icon name="check" size={18} /></span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-display text-sm font-bold">{item.routine?.title}</p>
+                      <p className="mt-1 truncate text-xs text-cream-muted">{item.routine?.subPack?.name}</p>
+                      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-cream-muted">
+                        <span>{new Date(item.completedAt).toLocaleDateString("es-AR")}</span>
+                        {duration && <span>· <Icon name="clock" size={12} className="mr-0.5 inline align-[-2px]" />{duration}</span>}
+                      </div>
+                    </div>
+                    {duration && <span className="badge shrink-0 border-ink-line bg-ink-surface text-cream-muted">{duration}</span>}
+                  </div>
+                  {item.comment && (
+                    <p className="mt-3 rounded-2xl bg-ink p-3 text-xs italic leading-relaxed text-cream-muted">“{item.comment}”</p>
+                  )}
                 </div>
-                <p className="shrink-0 text-xs text-cream-muted">{new Date(item.completedAt).toLocaleDateString("es-AR")}</p>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>

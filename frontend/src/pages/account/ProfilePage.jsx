@@ -121,7 +121,7 @@ export default function ProfilePage() {
         {[
           { value: activePacks.length, label: "Packs activos", icon: "pack", to: "/cuenta/packs" },
           { value: summary.totalCompleted, label: "Entrenamientos", icon: "check", to: "/cuenta/historial#historial" },
-          { value: summary.weekStreak, label: "Semanas activas", icon: "flame", to: "/cuenta/historial#actividad" },
+          { value: summary.weekStreak, label: "Semanas seguidas", icon: "flame", to: "/cuenta/historial#actividad" },
         ].map((stat) => (
           <Link
             key={stat.label}

@@ -73,7 +73,25 @@ Pasos:
    Debe aparecer una fila con `20261020000000-initial-schema.js`.
 
 Con eso, `npm run migrate` contra Neon no intentará re-crear nada y solo correrá las
-migraciones **nuevas** que se agreguen a partir de ahora.
+migraciones **nuevas** que se agreguen a partir de ahora. La migración
+`20261021032921-create-coupons.js` (tabla `coupons`) sí debe ejecutarse en Neon si la
+base todavía no tiene la tabla; `npm run migrate` la aplica automáticamente una vez que
+la inicial está marcada.
+
+## Migraciones agregadas después de la inicial
+
+Correr `npm run migrate` desde `backend/` las aplica en orden:
+
+| Migración | Qué hace |
+|---|---|
+| `20261021032921-create-coupons.js` | Crea la tabla `coupons` (cupones de descuento). |
+| `20261218030000-add-unique-order-to-routines.js` | Índice único `(subPackId, order)` en `routines`: el día no puede repetirse dentro de un subpack. Antes de aplicarla, verificar que no existan duplicados (`GROUP BY "subPackId", "order" HAVING COUNT(*) > 1`). |
+| `20261218040000-add-coupon-and-transfer-fields-to-purchases.js` | Agrega `purchases.couponId` (FK a `coupons`, `SET NULL`) y `purchases.transferSentAt` (marca de aviso de transferencia). |
+| `20261218050000-add-summary-fields-to-completed-workouts.js` | Agrega `completed_workouts.durationSeconds` y `completed_workouts.comment` para el resumen del entreno. |
+
+Estado local actual: `20261020000000-initial-schema.js` quedó marcada como aplicada en
+`SequelizeMeta` (la base ya tenía el schema) y todas las migraciones siguientes están
+aplicadas. `npm run migrate:status` debe mostrar todas en `up`.
 
 ## Reglas de seguridad
 
