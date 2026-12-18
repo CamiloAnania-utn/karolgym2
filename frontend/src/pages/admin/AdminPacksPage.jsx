@@ -1,6 +1,40 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import api from "../../api/client";
 import Icon from "../../components/Icon";
+import {
+  CATEGORY_OPTIONS,
+  DURATION_OPTIONS,
+  EQUIPMENT_OPTIONS,
+  EXERCISE_CATEGORIES,
+  LEVEL_OPTIONS,
+  OBJECTIVE_OPTIONS,
+  RECOMMENDED_EXERCISES,
+  ROUTINE_TEMPLATES,
+} from "../../utils/exerciseCatalog";
+
+function normalizeText(value) {
+  return String(value || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+}
+
+function matchesPackFilters(pack, filters) {
+  const search = normalizeText(filters.search.trim());
+  if (search) {
+    const haystack = [
+      pack.name,
+      pack.slug,
+      pack.description,
+      ...(pack.subPacks || []).flatMap((sp) => [sp.name, sp.level, sp.objective, sp.description]),
+    ].map(normalizeText).join(" ");
+    if (!haystack.includes(search)) return false;
+  }
+  if (filters.status === "publicados" && !pack.isPublished) return false;
+  if (filters.status === "borradores" && pack.isPublished) return false;
+  if (filters.level !== "todos") {
+    const hasLevel = (pack.subPacks || []).some((sp) => normalizeText(sp.level) === normalizeText(filters.level));
+    if (!hasLevel) return false;
+  }
+  return true;
+}
 
 function formErrorMessage(err, fallback) {
   return err?.response?.data?.error || fallback;
@@ -12,6 +46,12 @@ export default function AdminPacksPage() {
   const [creatingPack, setCreatingPack] = useState(false);
   const [expanded, setExpanded] = useState({}); // packId -> bool
   const [error, setError] = useState("");
+  const [filters, setFilters] = useState({ search: "", status: "todos", level: "todos" });
+  const filteredPacks = useMemo(
+    () => packs.filter((pack) => matchesPackFilters(pack, filters)),
+    [packs, filters]
+  );
+  const hasActiveFilters = filters.search.trim() !== "" || filters.status !== "todos" || filters.level !== "todos";
 
   async function refresh() {
     try {
@@ -54,8 +94,11 @@ export default function AdminPacksPage() {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-8 gap-4">
-        <h1 className="font-display font-extrabold text-3xl">Packs de entrenamiento</h1>
+      <div className="flex flex-wrap items-center justify-between mb-6 gap-4">
+        <div>
+          <h1 className="font-display font-extrabold text-3xl">Packs de entrenamiento</h1>
+          <p className="mt-1 text-sm text-cream-muted">Creá packs, versiones y rutinas en pocos clics.</p>
+        </div>
         <button onClick={() => setCreatingPack((v) => !v)} className="btn-primary">
           + Crear carpeta
         </button>
@@ -64,13 +107,77 @@ export default function AdminPacksPage() {
       {error && <p role="alert" className="mb-4 rounded-2xl bg-coral/10 p-4 text-sm font-semibold text-coral-dim">{error}</p>}
 
       {creatingPack && (
-        <div className="card p-5 mb-6">
+        <div className="card p-5 mb-6 animate-slide-up">
           <PackForm onSave={(data) => savePack(data)} onCancel={() => setCreatingPack(false)} />
         </div>
       )}
 
+      <div className="card mb-6 p-4">
+        <div className="flex flex-col gap-3 md:flex-row md:items-end">
+          <div className="flex-1">
+            <label className="label" htmlFor="pack-filter-search">Buscar pack</label>
+            <div className="relative">
+              <input
+                id="pack-filter-search"
+                type="search"
+                className="input !pl-10"
+                placeholder="Nombre del pack, versión o nivel…"
+                value={filters.search}
+                onChange={(e) => setFilters((current) => ({ ...current, search: e.target.value }))}
+              />
+              <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-cream-muted">
+                <Icon name="search" size={17} />
+              </span>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3 md:w-auto">
+            <div>
+              <label className="label" htmlFor="pack-filter-status">Estado</label>
+              <select
+                id="pack-filter-status"
+                className="input"
+                value={filters.status}
+                onChange={(e) => setFilters((current) => ({ ...current, status: e.target.value }))}
+              >
+                <option value="todos">Todos</option>
+                <option value="publicados">Publicados</option>
+                <option value="borradores">Borradores</option>
+              </select>
+            </div>
+            <div>
+              <label className="label" htmlFor="pack-filter-level">Nivel</label>
+              <select
+                id="pack-filter-level"
+                className="input"
+                value={filters.level}
+                onChange={(e) => setFilters((current) => ({ ...current, level: e.target.value }))}
+              >
+                <option value="todos">Todos</option>
+                {LEVEL_OPTIONS.map((level) => (
+                  <option key={level} value={level}>{level}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+        </div>
+        <div className="mt-3 flex items-center justify-between gap-3 text-xs text-cream-muted">
+          <p>
+            Mostrando <span className="font-bold text-cream">{filteredPacks.length}</span> de {packs.length} {packs.length === 1 ? "pack" : "packs"}
+          </p>
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={() => setFilters({ search: "", status: "todos", level: "todos" })}
+              className="font-bold text-coral transition-colors hover:text-coral-dim"
+            >
+              Limpiar filtros
+            </button>
+          )}
+        </div>
+      </div>
+
       <div className="space-y-4">
-        {packs.map((pack) => (
+        {filteredPacks.map((pack) => (
           <PackRow
             key={pack.id}
             pack={pack}
@@ -82,6 +189,11 @@ export default function AdminPacksPage() {
           />
         ))}
         {packs.length === 0 && <p className="text-cream-muted">Todavía no creaste ninguna carpeta.</p>}
+        {packs.length > 0 && filteredPacks.length === 0 && (
+          <div className="card p-8 text-center text-sm text-cream-muted animate-fade-in">
+            No hay packs que coincidan con los filtros aplicados.
+          </div>
+        )}
       </div>
     </div>
   );
@@ -144,7 +256,9 @@ function SubPackRow({ subPack, onRefresh }) {
   const [editing, setEditing] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [creatingRoutine, setCreatingRoutine] = useState(false);
+  const [routineFormKey, setRoutineFormKey] = useState(0);
   const [error, setError] = useState("");
+  const nextRoutineOrder = Math.max(0, ...(subPack.routines || []).map((routine) => Number(routine.order) || 0)) + 1;
 
   async function save(data) {
     await api.put(`/admin/sub-packs/${subPack.id}`, data);
@@ -173,10 +287,15 @@ function SubPackRow({ subPack, onRefresh }) {
     }
   }
 
-  async function saveRoutine(data) {
+  async function saveRoutine(data, meta = {}) {
     await api.post("/admin/rutinas", { ...data, subPackId: subPack.id });
-    setCreatingRoutine(false);
     await onRefresh();
+    if (meta.addAnother) {
+      // Deja el formulario listo para cargar el siguiente día sin volver a abrirlo.
+      setRoutineFormKey((value) => value + 1);
+    } else {
+      setCreatingRoutine(false);
+    }
   }
 
   if (editing) {
@@ -215,9 +334,14 @@ function SubPackRow({ subPack, onRefresh }) {
             <RoutineRowAdmin key={r.id} routine={r} onRefresh={onRefresh} />
           ))}
           {creatingRoutine ? (
-            <RoutineForm onSave={saveRoutine} onCancel={() => setCreatingRoutine(false)} />
+            <RoutineForm
+              key={routineFormKey}
+              nextOrder={nextRoutineOrder}
+              onSave={saveRoutine}
+              onCancel={() => setCreatingRoutine(false)}
+            />
           ) : (
-            <button onClick={() => setCreatingRoutine(true)} className="btn-ghost !py-2 text-sm">
+            <button onClick={() => { setRoutineFormKey((value) => value + 1); setCreatingRoutine(true); }} className="btn-ghost !py-2 text-sm">
               + Agregar rutina (día)
             </button>
           )}
@@ -259,14 +383,21 @@ function RoutineRowAdmin({ routine, onRefresh }) {
 
   if (editing) return <RoutineForm initial={routine} onSave={save} onCancel={() => setEditing(false)} />;
 
+  const exerciseNames = (routine.exercises || []).map((exercise) => exercise.name).filter(Boolean);
+
   return (
     <div className="bg-ink px-4 py-3">
       <div className="flex items-center justify-between gap-4">
-        <div>
+        <div className="min-w-0">
           <p className="font-semibold text-sm">Día {routine.order} · {routine.title}</p>
-          <p className="text-xs text-cream-muted">{routine.durationMinutes ? `${routine.durationMinutes} min` : "Sin duración"} {routine.videoUrl ? "· video cargado" : "· sin video"} · {routine.exercises?.length || 0} ejercicios</p>
+          <p className="text-xs text-cream-muted">{routine.durationMinutes ? `${routine.durationMinutes} min` : "Sin duración"} {routine.videoUrl ? "· video cargado" : "· sin video"} · {exerciseNames.length} ejercicios</p>
+          {exerciseNames.length > 0 && (
+            <p className="mt-0.5 truncate text-[11px] text-cream-muted/80" title={exerciseNames.join(", ")}>
+              {exerciseNames.slice(0, 4).join(", ")}{exerciseNames.length > 4 ? ` +${exerciseNames.length - 4}` : ""}
+            </p>
+          )}
         </div>
-        <div className="flex gap-2 shrink-0">
+        <div className="flex shrink-0 gap-2">
           <button onClick={duplicate} className="btn-ghost !px-3 !py-1 text-xs">Duplicar</button>
           <button onClick={() => setEditing(true)} className="btn-ghost !px-3 !py-1 text-xs">Editar</button>
           <button onClick={remove} className="btn-ghost !px-3 !py-1 text-xs text-coral">Borrar</button>
@@ -290,10 +421,11 @@ function useFormSubmit(onSave, buildPayload) {
   async function handleSubmit(event) {
     event.preventDefault();
     if (saving) return;
+    const addAnother = event?.nativeEvent?.submitter?.value === "another";
     setSaving(true);
     setError("");
     try {
-      await onSave(buildPayload());
+      await onSave(buildPayload(), { addAnother });
     } catch (err) {
       setError(formErrorMessage(err, "No se pudo guardar. Revisá los datos e intentá de nuevo."));
     } finally {
@@ -393,121 +525,550 @@ function SubPackForm({ initial, onSave, onCancel }) {
   );
 }
 
-function RoutineForm({ initial, onSave, onCancel }) {
+function ChipGroup({ options, value, onChange, allowCustom = true, customPlaceholder = "Personalizado", customInputProps = {} }) {
+  const [customMode, setCustomMode] = useState(false);
+  const isPreset = options.includes(value);
+  const showCustom = customMode || (!!value && !isPreset);
+
+  useEffect(() => {
+    if (isPreset) setCustomMode(false);
+  }, [value, isPreset]);
+
+  return (
+    <div>
+      <div className="flex flex-wrap gap-2">
+        {options.map((option) => {
+          const active = option === value;
+          return (
+            <button
+              key={option}
+              type="button"
+              aria-pressed={active}
+              onClick={() => {
+                setCustomMode(false);
+                onChange(option);
+              }}
+              className={`rounded-full border px-3 py-1.5 text-xs font-bold transition-all duration-200 active:scale-95 ${
+                active
+                  ? "border-coral bg-coral text-white shadow-sm"
+                  : "border-ink-line bg-ink-surface text-cream-muted hover:border-coral/40 hover:text-coral"
+              }`}
+            >
+              {option}
+            </button>
+          );
+        })}
+        {allowCustom && (
+          <button
+            type="button"
+            aria-pressed={showCustom}
+            onClick={() => {
+              if (showCustom) {
+                setCustomMode(false);
+                onChange("");
+              } else {
+                setCustomMode(true);
+                onChange("");
+              }
+            }}
+            className={`rounded-full border border-dashed px-3 py-1.5 text-xs font-bold transition-all duration-200 active:scale-95 ${
+              showCustom
+                ? "border-coral text-coral"
+                : "border-ink-line text-cream-muted hover:border-coral/40 hover:text-coral"
+            }`}
+          >
+            + Otro
+          </button>
+        )}
+      </div>
+      {showCustom && (
+        <input
+          className="input mt-2 animate-fade-in !py-2 text-sm"
+          aria-label={customPlaceholder}
+          placeholder={customPlaceholder}
+          value={isPreset ? "" : value}
+          onChange={(event) => onChange(event.target.value)}
+          {...customInputProps}
+        />
+      )}
+    </div>
+  );
+}
+
+function RoutineForm({ initial, nextOrder, onSave, onCancel }) {
+  const isNew = !initial;
+  const suggestedOrder = Number.isFinite(Number(nextOrder)) && Number(nextOrder) > 0 ? Number(nextOrder) : "";
+  const suggestedTitle = suggestedOrder ? `Día ${suggestedOrder}` : "Día 1";
+  const uid = initial?.id || "new";
+
+  const [titleTouched, setTitleTouched] = useState(!isNew);
+  const [customError, setCustomError] = useState("");
   const [form, setForm] = useState({
-    title: initial?.title || "",
+    title: initial?.title || suggestedTitle,
     videoUrl: initial?.videoUrl || "",
     description: initial?.description || "",
-    durationMinutes: initial?.durationMinutes ?? "",
-    equipment: initial?.equipment || "",
-    level: initial?.level || "",
-    objective: initial?.objective || "",
+    durationMinutes: String(initial?.durationMinutes ?? 45),
+    equipment: initial?.equipment || "Mancuernas + colchoneta",
+    level: initial?.level || "Inicial",
+    objective: initial?.objective || "Full Body",
     order: initial?.order ?? "",
-    categories: (initial?.categories || []).join(", "),
+    categories: Array.isArray(initial?.categories) ? initial.categories : [],
     exercises: Array.isArray(initial?.exercises)
-      ? initial.exercises.map((exercise) => ({ name: exercise.name || "", sets: String(exercise.sets ?? 4) }))
+      ? initial.exercises.map((exercise) => ({ name: exercise.name || "", sets: Number(exercise.sets) || 4 }))
       : [],
+    exerciseCategory: "Todos",
+    customName: "",
+    customSets: 3,
+    showAdvanced: false,
+    templateId: null,
   });
   const { saving, error, handleSubmit } = useFormSubmit(onSave, () => {
     const payload = {
-      ...form,
-      categories: form.categories.split(",").map((c) => c.trim()).filter(Boolean),
+      title: form.title.trim() || (form.order !== "" ? `Día ${form.order}` : suggestedTitle),
+      videoUrl: form.videoUrl.trim(),
+      description: form.description.trim(),
       durationMinutes: form.durationMinutes === "" ? undefined : Number(form.durationMinutes),
-      exercises: form.exercises
-        .map((exercise) => ({ name: exercise.name.trim(), sets: Number(exercise.sets) }))
-        .filter((exercise) => exercise.name),
+      equipment: form.equipment.trim(),
+      level: form.level.trim(),
+      objective: form.objective.trim(),
+      categories: form.categories.length ? form.categories : (form.objective.trim() ? [form.objective.trim()] : []),
+      exercises: form.exercises.map((exercise) => ({ name: exercise.name.trim(), sets: Number(exercise.sets) })),
     };
-    if (payload.durationMinutes === undefined) delete payload.durationMinutes;
+    if (payload.durationMinutes === undefined || Number.isNaN(payload.durationMinutes)) delete payload.durationMinutes;
     const order = normalizeOrder(form.order);
     if (order === undefined) delete payload.order;
     else payload.order = order;
     return payload;
   });
 
-  function updateExercise(index, field, value) {
+  function applyTemplate(template) {
+    setCustomError("");
     setForm((current) => ({
       ...current,
-      exercises: current.exercises.map((exercise, position) => position === index ? { ...exercise, [field]: value } : exercise),
+      templateId: template.id,
+      exercises: template.exercises.map((exercise) => ({ ...exercise })),
+      ...(template.meta
+        ? {
+            objective: template.meta.objective,
+            categories: [...template.meta.categories],
+            equipment: template.meta.equipment,
+            durationMinutes: String(template.meta.durationMinutes),
+            level: template.meta.level,
+          }
+        : {}),
     }));
   }
 
-  function addExercise() {
-    setForm((current) => ({ ...current, exercises: [...current.exercises, { name: "", sets: "4" }] }));
+  function toggleRecommended(exercise) {
+    setCustomError("");
+    setForm((current) => {
+      const key = normalizeText(exercise.name);
+      const alreadyAdded = current.exercises.some((item) => normalizeText(item.name) === key);
+      if (alreadyAdded) {
+        return {
+          ...current,
+          templateId: null,
+          exercises: current.exercises.filter((item) => normalizeText(item.name) !== key),
+        };
+      }
+      return {
+        ...current,
+        templateId: null,
+        exercises: [...current.exercises, { name: exercise.name, sets: exercise.sets }],
+      };
+    });
+  }
+
+  function changeSets(index, delta) {
+    setForm((current) => ({
+      ...current,
+      templateId: null,
+      exercises: current.exercises.map((exercise, position) => (
+        position === index
+          ? { ...exercise, sets: Math.min(20, Math.max(1, Number(exercise.sets) + delta)) }
+          : exercise
+      )),
+    }));
   }
 
   function removeExercise(index) {
-    setForm((current) => ({ ...current, exercises: current.exercises.filter((_, position) => position !== index) }));
+    setForm((current) => ({
+      ...current,
+      templateId: null,
+      exercises: current.exercises.filter((_, position) => position !== index),
+    }));
   }
 
-  return (
-    <form onSubmit={handleSubmit} className="space-y-3 bg-ink p-4">
-      <input required className="input" placeholder="Título (ej: Día 1)" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label className="label" htmlFor={`routine-order-${initial?.id || "new"}`}>Orden / día</label>
-          <input id={`routine-order-${initial?.id || "new"}`} type="number" min="1" step="1" className="input" placeholder="Automático si queda vacío" value={form.order} onChange={(e) => setForm({ ...form, order: e.target.value })} />
-          <p className="mt-1 text-[10px] text-cream-muted">El día 1 es la vista previa gratis.</p>
-        </div>
-        <div>
-          <label className="label" htmlFor={`routine-duration-${initial?.id || "new"}`}>Duración (min)</label>
-          <input id={`routine-duration-${initial?.id || "new"}`} type="number" min="0" step="1" className="input" placeholder="Ej: 25" value={form.durationMinutes} onChange={(e) => setForm({ ...form, durationMinutes: e.target.value })} />
-        </div>
-      </div>
-      <input className="input" placeholder="URL del video" value={form.videoUrl} onChange={(e) => setForm({ ...form, videoUrl: e.target.value })} />
-      <textarea className="input" rows={2} placeholder="Descripción de la clase" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
-      <div className="grid grid-cols-2 gap-3">
-        <input className="input" placeholder="Elementos (ej: Mancuernas)" value={form.equipment} onChange={(e) => setForm({ ...form, equipment: e.target.value })} />
-        <input className="input" placeholder="Nivel" value={form.level} onChange={(e) => setForm({ ...form, level: e.target.value })} />
-      </div>
-      <input className="input" placeholder="Objetivo" value={form.objective} onChange={(e) => setForm({ ...form, objective: e.target.value })} />
-      <input className="input" placeholder="Categorías separadas por coma" value={form.categories} onChange={(e) => setForm({ ...form, categories: e.target.value })} />
+  function addCustomExercise() {
+    const name = form.customName.trim();
+    if (!name) return;
+    if (name.length > 120) {
+      setCustomError("El nombre del ejercicio no puede superar los 120 caracteres.");
+      return;
+    }
+    const sets = Number(form.customSets);
+    if (!Number.isInteger(sets) || sets < 1 || sets > 20) {
+      setCustomError("Las series deben ser un número entero entre 1 y 20.");
+      return;
+    }
+    const key = normalizeText(name);
+    if (form.exercises.some((exercise) => normalizeText(exercise.name) === key)) {
+      setCustomError("Ese ejercicio ya está en la rutina.");
+      return;
+    }
+    setCustomError("");
+    setForm((current) => ({
+      ...current,
+      templateId: null,
+      customName: "",
+      exercises: [...current.exercises, { name, sets }],
+    }));
+  }
 
-      <div className="rounded-2xl border border-ink-line bg-ink-raised/60 p-3">
-        <div className="flex items-center justify-between gap-3">
+  function toggleCategory(category) {
+    setForm((current) => ({
+      ...current,
+      categories: current.categories.includes(category)
+        ? current.categories.filter((item) => item !== category)
+        : [...current.categories, category],
+    }));
+  }
+
+  function updateOrder(value) {
+    setForm((current) => ({
+      ...current,
+      order: value,
+      title: !titleTouched && value !== "" ? `Día ${value}` : current.title,
+    }));
+  }
+
+  const totalSets = form.exercises.reduce((total, exercise) => total + (Number(exercise.sets) || 0), 0);
+  const selectedNames = new Set(form.exercises.map((exercise) => normalizeText(exercise.name)));
+  const visibleRecommended = RECOMMENDED_EXERCISES.filter(
+    (exercise) => form.exerciseCategory === "Todos" || exercise.category === form.exerciseCategory
+  );
+  const categoryOptions = [...new Set([...CATEGORY_OPTIONS, ...form.categories])];
+
+  return (
+    <form onSubmit={handleSubmit} className="animate-slide-up space-y-4 rounded-2xl border border-ink-line bg-ink p-4 sm:p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="font-display text-lg font-extrabold">{isNew ? `Nueva rutina · ${form.title || suggestedTitle}` : `Editar ${initial.title}`}</p>
+          <p className="mt-0.5 text-xs text-cream-muted">Elegí una plantilla o armá la lista tocando ejercicios recomendados.</p>
+        </div>
+        <label className="w-full sm:w-52">
+          <span className="label !mb-1 text-xs">Título del día</span>
+          <input
+            required
+            className="input !py-2 text-sm"
+            placeholder="Ej: Día 1"
+            value={form.title}
+            onChange={(event) => {
+              setTitleTouched(true);
+              setForm({ ...form, title: event.target.value });
+            }}
+          />
+        </label>
+      </div>
+
+      <section className="rounded-2xl border border-ink-line bg-ink-raised/60 p-3">
+        <div className="flex items-center gap-2">
+          <span className="icon-chip"><Icon name="sparkles" size={16} /></span>
+          <div>
+            <p className="text-xs font-extrabold uppercase tracking-wide text-coral">Plantillas rápidas</p>
+            <p className="text-[10px] text-cream-muted">Un toque completa ejercicios, objetivo, nivel y materiales. Después podés ajustar todo.</p>
+          </div>
+        </div>
+        <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {ROUTINE_TEMPLATES.map((template) => {
+            const active = form.templateId === template.id;
+            return (
+              <button
+                key={template.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => applyTemplate(template)}
+                className={`rounded-2xl border px-3 py-2 text-left transition-all duration-200 active:scale-[0.98] ${
+                  active
+                    ? "border-coral bg-coral/10"
+                    : "border-ink-line bg-ink-surface hover:border-coral/40 hover:bg-coral/5"
+                }`}
+              >
+                <p className={`text-xs font-bold ${active ? "text-coral" : "text-cream"}`}>{template.label}</p>
+                <p className="mt-0.5 text-[10px] text-cream-muted">{template.description} · {template.exercises.length} ejercicios</p>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="rounded-2xl border border-ink-line bg-ink-raised/60 p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <p className="text-xs font-extrabold uppercase tracking-wide text-coral">Ejercicios y series</p>
-            <p className="mt-0.5 text-[10px] text-cream-muted">Se cargan automáticamente cuando la usuaria inicia el entreno.</p>
+            <p className="mt-0.5 text-[10px] text-cream-muted">Se precargan en el modo entreno de la usuaria.</p>
           </div>
-          <button type="button" onClick={addExercise} className="btn-ghost shrink-0 !px-3 !py-1.5 text-xs">
-            <Icon name="plus" size={14} /> Agregar
-          </button>
+          <span className="badge border-ink-line bg-ink-surface text-cream-muted">
+            {form.exercises.length} {form.exercises.length === 1 ? "ejercicio" : "ejercicios"} · {totalSets} series
+          </span>
         </div>
-        {form.exercises.length === 0 && (
-          <p className="mt-3 rounded-xl bg-ink-surface px-3 py-2 text-xs text-cream-muted">Sin ejercicios cargados. Agregá los que forman parte de este día.</p>
+
+        {form.exercises.length === 0 ? (
+          <p className="mt-3 rounded-xl bg-ink-surface px-3 py-2 text-xs text-cream-muted">
+            Todavía no hay ejercicios. Tocá una plantilla o elegí ejercicios recomendados abajo.
+          </p>
+        ) : (
+          <ol className="mt-3 space-y-2">
+            {form.exercises.map((exercise, index) => (
+              <li
+                key={`${exercise.name}-${index}`}
+                className="animate-pop-in flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-ink-line bg-ink-surface px-3 py-2"
+              >
+                <div className="flex min-w-0 flex-1 items-center gap-2">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-coral/10 text-[11px] font-bold text-coral">
+                    {index + 1}
+                  </span>
+                  <p className="truncate text-sm font-semibold">{exercise.name}</p>
+                </div>
+                <div className="flex shrink-0 items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => changeSets(index, -1)}
+                    disabled={Number(exercise.sets) <= 1}
+                    aria-label={`Restar una serie a ${exercise.name}`}
+                    className="flex h-7 w-7 items-center justify-center rounded-lg border border-ink-line text-sm font-bold text-cream-muted transition-colors hover:border-coral hover:text-coral disabled:opacity-40"
+                  >
+                    −
+                  </button>
+                  <span className="min-w-[62px] text-center text-xs font-bold text-cream">
+                    {exercise.sets} {Number(exercise.sets) === 1 ? "serie" : "series"}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => changeSets(index, 1)}
+                    disabled={Number(exercise.sets) >= 20}
+                    aria-label={`Sumar una serie a ${exercise.name}`}
+                    className="flex h-7 w-7 items-center justify-center rounded-lg border border-ink-line text-sm font-bold text-cream-muted transition-colors hover:border-coral hover:text-coral disabled:opacity-40"
+                  >
+                    +
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => removeExercise(index)}
+                    aria-label={`Quitar ${exercise.name}`}
+                    className="ml-1 flex h-7 w-7 items-center justify-center rounded-lg text-cream-muted transition-colors hover:bg-coral/10 hover:text-coral"
+                  >
+                    <Icon name="trash" size={14} />
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ol>
         )}
-        <div className="mt-3 space-y-2">
-          {form.exercises.map((exercise, index) => (
-            <div key={index} className="grid grid-cols-[1fr_84px_34px] items-center gap-2">
-              <input
-                className="input !py-2 text-sm"
-                maxLength={120}
-                placeholder={`Ejercicio ${index + 1}`}
-                aria-label={`Nombre del ejercicio ${index + 1}`}
-                value={exercise.name}
-                onChange={(e) => updateExercise(index, "name", e.target.value)}
-              />
-              <input
-                type="number"
-                min="1"
-                max="20"
-                step="1"
-                className="input !py-2 text-center text-sm"
-                aria-label={`Series del ejercicio ${index + 1}`}
-                title="Cantidad de series"
-                value={exercise.sets}
-                onChange={(e) => updateExercise(index, "sets", e.target.value)}
-              />
-              <button type="button" onClick={() => removeExercise(index)} className="flex h-9 w-9 items-center justify-center rounded-xl text-cream-muted hover:bg-coral/10 hover:text-coral" aria-label={`Quitar ejercicio ${index + 1}`}>
-                <Icon name="trash" size={15} />
+
+        <div className="mt-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-bold text-cream/80">Ejercicios recomendados</p>
+            <p className="text-[10px] text-cream-muted">Tocá para agregar o quitar. El número indica las series sugeridas.</p>
+          </div>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {["Todos", ...EXERCISE_CATEGORIES].map((category) => (
+              <button
+                key={category}
+                type="button"
+                aria-pressed={form.exerciseCategory === category}
+                onClick={() => setForm((current) => ({ ...current, exerciseCategory: category }))}
+                className={`rounded-full px-3 py-1 text-[11px] font-bold transition-all duration-200 ${
+                  form.exerciseCategory === category
+                    ? "bg-coral text-white"
+                    : "border border-ink-line bg-ink-surface text-cream-muted hover:border-coral/40 hover:text-coral"
+                }`}
+              >
+                {category}
               </button>
-            </div>
-          ))}
+            ))}
+          </div>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            {visibleRecommended.map((exercise) => {
+              const active = selectedNames.has(normalizeText(exercise.name));
+              return (
+                <button
+                  key={exercise.name}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => toggleRecommended(exercise)}
+                  className={`flex items-center justify-between gap-2 rounded-2xl border px-3 py-2 text-left text-xs font-semibold transition-all duration-200 active:scale-[0.98] ${
+                    active
+                      ? "border-coral bg-coral/10 text-coral"
+                      : "border-ink-line bg-ink-surface text-cream hover:border-coral/40 hover:bg-coral/5"
+                  }`}
+                >
+                  <span className="min-w-0 truncate">{exercise.name}</span>
+                  <span className={`flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                    active ? "bg-coral text-white" : "bg-ink-raised text-cream-muted"
+                  }`}>
+                    {active && <Icon name="check" size={11} />}
+                    {exercise.sets}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
+
+        <div className="mt-4 border-t border-ink-line pt-3">
+          <p className="text-xs font-bold text-cream/80">¿Falta alguno? Creá uno personalizado</p>
+          <div className="mt-2 grid grid-cols-[1fr_74px_auto] gap-2">
+            <input
+              className="input !py-2 text-sm"
+              maxLength={120}
+              placeholder="Nombre del ejercicio"
+              aria-label="Nombre del ejercicio personalizado"
+              value={form.customName}
+              onChange={(event) => {
+                setCustomError("");
+                setForm({ ...form, customName: event.target.value });
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  addCustomExercise();
+                }
+              }}
+            />
+            <input
+              type="number"
+              min="1"
+              max="20"
+              step="1"
+              className="input !py-2 text-center text-sm"
+              aria-label="Series del ejercicio personalizado"
+              title="Cantidad de series"
+              value={form.customSets}
+              onChange={(event) => {
+                setCustomError("");
+                setForm({ ...form, customSets: event.target.value });
+              }}
+            />
+            <button type="button" onClick={addCustomExercise} disabled={!form.customName.trim()} className="btn-secondary !min-h-0 !rounded-2xl !px-3 !py-2 text-xs">
+              <Icon name="plus" size={14} /> Agregar
+            </button>
+          </div>
+          {customError && <p role="alert" className="mt-2 animate-fade-in text-xs font-semibold text-coral-dim">{customError}</p>}
+        </div>
+      </section>
+
+      <section className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <p className="label !mb-1.5">Duración</p>
+          <ChipGroup
+            options={DURATION_OPTIONS.map(String)}
+            value={form.durationMinutes}
+            onChange={(value) => setForm({ ...form, durationMinutes: value })}
+            customPlaceholder="Minutos (ej: 35)"
+            customInputProps={{ type: "number", min: 1, max: 1000, step: 1 }}
+          />
+          <p className="mt-1 text-[10px] text-cream-muted">Minutos.</p>
+        </div>
+        <div>
+          <p className="label !mb-1.5">Nivel</p>
+          <ChipGroup options={LEVEL_OPTIONS} value={form.level} onChange={(value) => setForm({ ...form, level: value })} customPlaceholder="Nivel personalizado" />
+        </div>
+        <div>
+          <p className="label !mb-1.5">Objetivo</p>
+          <ChipGroup options={OBJECTIVE_OPTIONS} value={form.objective} onChange={(value) => setForm({ ...form, objective: value })} customPlaceholder="Objetivo personalizado" />
+        </div>
+        <div>
+          <p className="label !mb-1.5">Elementos</p>
+          <ChipGroup options={EQUIPMENT_OPTIONS} value={form.equipment} onChange={(value) => setForm({ ...form, equipment: value })} customPlaceholder="Elementos personalizados" />
+        </div>
+      </section>
+
+      <div>
+        <label className="label !mb-1.5" htmlFor={`routine-video-${uid}`}>Link del video</label>
+        <input
+          id={`routine-video-${uid}`}
+          className="input"
+          placeholder="https://… (opcional)"
+          value={form.videoUrl}
+          onChange={(event) => setForm({ ...form, videoUrl: event.target.value })}
+        />
       </div>
 
-      {error && <p role="alert" className="rounded-xl bg-coral/10 p-3 text-xs font-semibold text-coral-dim">{error}</p>}
-      <div className="flex gap-2">
-        <button type="submit" disabled={saving} className="btn-primary !py-2 text-sm">{saving ? "Guardando…" : "Guardar"}</button>
+      <div>
+        <button
+          type="button"
+          onClick={() => setForm((current) => ({ ...current, showAdvanced: !current.showAdvanced }))}
+          className="flex items-center gap-1.5 text-xs font-bold text-cream-muted transition-colors hover:text-coral"
+          aria-expanded={form.showAdvanced}
+        >
+          <Icon name="chevron-down" size={14} className={`transition-transform duration-200 ${form.showAdvanced ? "rotate-180" : ""}`} />
+          Más opciones: día, categorías y descripción
+        </button>
+        {form.showAdvanced && (
+          <div className="mt-3 animate-fade-in space-y-3 rounded-2xl border border-ink-line bg-ink-raised/50 p-3">
+            <div>
+              <p className="label !mb-1.5">Categorías</p>
+              <div className="flex flex-wrap gap-2">
+                {categoryOptions.map((category) => {
+                  const active = form.categories.includes(category);
+                  return (
+                    <button
+                      key={category}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => toggleCategory(category)}
+                      className={`rounded-full border px-3 py-1.5 text-xs font-bold transition-all duration-200 active:scale-95 ${
+                        active
+                          ? "border-coral bg-coral text-white"
+                          : "border-ink-line bg-ink-surface text-cream-muted hover:border-coral/40 hover:text-coral"
+                      }`}
+                    >
+                      {category}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <div>
+              <label className="label !mb-1.5" htmlFor={`routine-order-${uid}`}>Orden / día</label>
+              <input
+                id={`routine-order-${uid}`}
+                type="number"
+                min="1"
+                step="1"
+                className="input !py-2 text-sm"
+                placeholder={`Automático (${suggestedTitle})`}
+                value={form.order}
+                onChange={(event) => updateOrder(event.target.value)}
+              />
+              <p className="mt-1 text-[10px] text-cream-muted">Si queda vacío se asigna el siguiente día libre. El día 1 es la vista previa gratis.</p>
+            </div>
+            <div>
+              <label className="label !mb-1.5" htmlFor={`routine-description-${uid}`}>Descripción de la clase</label>
+              <textarea
+                id={`routine-description-${uid}`}
+                className="input text-sm"
+                rows={2}
+                placeholder="Ej: Tren inferior + core. Incluye calentamiento y vuelta a la calma."
+                value={form.description}
+                onChange={(event) => setForm({ ...form, description: event.target.value })}
+              />
+            </div>
+          </div>
+        )}
+      </div>
+
+      {error && <p role="alert" className="animate-fade-in rounded-xl bg-coral/10 p-3 text-xs font-semibold text-coral-dim">{error}</p>}
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" value="save" disabled={saving} className="btn-primary !py-2 text-sm">
+          {saving ? "Guardando…" : isNew ? "Crear rutina" : "Guardar cambios"}
+        </button>
+        {isNew && (
+          <button type="submit" value="another" disabled={saving} className="btn-secondary !py-2 text-sm">
+            {saving ? "Guardando…" : "Crear y agregar otro día"}
+          </button>
+        )}
         <button type="button" onClick={onCancel} className="btn-ghost !py-2 text-sm">Cancelar</button>
       </div>
     </form>
