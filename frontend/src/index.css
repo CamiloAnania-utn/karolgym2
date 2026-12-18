@@ -81,6 +81,15 @@
   }
 }
 
+.leaflet-container {
+  z-index: 0;
+  background: #f1e6da;
+  font-family: Manrope, sans-serif;
+}
+.leaflet-control-attribution {
+  font-size: 9px;
+}
+
 /* Entrada de portada y aparición progresiva al hacer scroll. */
 @keyframes hero-image-enter {
   from { opacity: 0.65; transform: scale(1.08); }

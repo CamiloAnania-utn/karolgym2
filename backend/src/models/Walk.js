@@ -7,7 +7,10 @@ const Walk = sequelize.define("Walk", {
   steps: { type: DataTypes.INTEGER, defaultValue: 0 },
   distanceKm: { type: DataTypes.DECIMAL(6, 2), defaultValue: 0 },
   durationSeconds: { type: DataTypes.INTEGER, defaultValue: 0 },
+  pausedDurationSeconds: { type: DataTypes.INTEGER, defaultValue: 0 },
   routeGeoJson: { type: DataTypes.JSONB, allowNull: true },
+  trackingEnabled: { type: DataTypes.BOOLEAN, defaultValue: false },
+  pausedAt: { type: DataTypes.DATE, allowNull: true },
   startedAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW },
   endedAt: { type: DataTypes.DATE, allowNull: true },
 }, {
