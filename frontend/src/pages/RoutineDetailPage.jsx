@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import api from "../api/client";
 import VideoPlayer from "../components/VideoPlayer";
-import RoutineWeights from "../components/RoutineWeights";
 import WorkoutSession from "../components/WorkoutSession";
 import { useAuth } from "../context/AuthContext";
 import Icon from "../components/Icon";
@@ -24,7 +23,6 @@ export default function RoutineDetailPage() {
   const [completed, setCompleted] = useState(false);
   const [completing, setCompleting] = useState(false);
   const [hasDraft, setHasDraft] = useState(false);
-  const [weightsVersion, setWeightsVersion] = useState(0);
 
   useEffect(() => {
     api.get(`/packs/routines/${id}`)
@@ -76,7 +74,6 @@ export default function RoutineDetailPage() {
           setHasDraft(false);
           setStarted(false);
           setCompleted(true);
-          setWeightsVersion((version) => version + 1);
         }}
       />
     );
@@ -124,8 +121,6 @@ export default function RoutineDetailPage() {
           <p className="mt-3 text-sm leading-7 text-cream-muted sm:text-base">{routine.description}</p>
         </section>
       )}
-
-      <RoutineWeights key={weightsVersion} routineId={routine.id} />
 
       <div className="mt-8">
         {completed ? (
