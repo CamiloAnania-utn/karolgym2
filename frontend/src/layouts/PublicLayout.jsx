@@ -108,8 +108,10 @@ export default function PublicLayout() {
         )}
       </header>
 
-      <main className="flex-1 pb-28 md:pb-0">
-        <Outlet />
+      <main className="flex-1 pb-[calc(7.5rem+env(safe-area-inset-bottom))] md:pb-0">
+        <div key={location.pathname} className="animate-page-enter">
+          <Outlet />
+        </div>
       </main>
 
       <footer className="hidden border-t border-ink-line bg-ink-surface md:block">
@@ -131,7 +133,7 @@ export default function PublicLayout() {
             to={item.to}
             end={item.end}
             className={({ isActive }) =>
-              `flex min-h-[54px] flex-col items-center justify-center gap-1 rounded-[18px] text-[10px] font-bold transition-colors ${
+              `flex min-h-[56px] flex-col items-center justify-center gap-1 rounded-[18px] text-[11px] font-bold tracking-tight transition-colors ${
                 isActive ? "bg-coral/10 text-coral" : "text-cream-muted"
               }`
             }

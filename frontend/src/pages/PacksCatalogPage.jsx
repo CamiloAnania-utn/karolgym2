@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import api from "../api/client";
 import PackCard from "../components/PackCard";
+import PageLoader from "../components/PageLoader";
 
 const FILTERS = ["Todos", "Full Body", "Fuerza", "Running"];
 
@@ -50,7 +51,7 @@ export default function PacksCatalogPage() {
         ))}
       </div>
 
-      {loading && <div className="py-20 text-center text-sm text-cream-muted">Cargando packs...</div>}
+      {loading && <PageLoader label="Cargando packs..." />}
       {error && <div className="card mt-8 p-6 text-sm text-coral">{error}</div>}
 
       {!loading && !error && (

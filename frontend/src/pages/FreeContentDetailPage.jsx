@@ -4,6 +4,7 @@ import api from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import VideoPlayer from "../components/VideoPlayer";
 import Icon from "../components/Icon";
+import PageLoader from "../components/PageLoader";
 import { getFreeImage } from "../utils/images";
 
 export default function FreeContentDetailPage() {
@@ -30,7 +31,7 @@ export default function FreeContentDetailPage() {
   }
 
   if (error) return <div className="section py-20 text-center text-cream-muted">{error}</div>;
-  if (!item) return <div className="section py-20 text-center text-sm text-cream-muted">Cargando...</div>;
+  if (!item) return <div className="section"><PageLoader /></div>;
 
   return (
     <div className="section max-w-4xl py-6 sm:py-10">

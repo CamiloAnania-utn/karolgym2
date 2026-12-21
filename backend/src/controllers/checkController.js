@@ -9,9 +9,13 @@ exports.create = async (req, res) => {
   if (cleanNote.length > 255) {
     return res.status(400).json({ error: "El check no puede superar los 255 caracteres" });
   }
-  // Un check público necesita contenido: no se permite publicar textos vacíos en la comunidad.
-  if (isPublic && !cleanNote) {
-    return res.status(400).json({ error: "Escribí algo para compartir con la comunidad" });
+  // Todo check necesita texto (tanto público como privado): no se permiten envíos vacíos.
+  if (!cleanNote) {
+    return res.status(400).json({
+      error: isPublic
+        ? "Escribí algo para compartir con la comunidad"
+        : "Escribí algo para guardar tu check",
+    });
   }
 
   const check = await Check.create({

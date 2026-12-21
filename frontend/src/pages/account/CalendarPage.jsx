@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import api from "../../api/client";
 import Icon from "../../components/Icon";
+import PageLoader from "../../components/PageLoader";
 
 export default function CalendarPage() {
   const [activePacks, setActivePacks] = useState([]);
@@ -20,7 +21,7 @@ export default function CalendarPage() {
         <h1 className="mt-1 page-title">Mi calendario</h1>
         <p className="mt-2 max-w-xl text-sm leading-relaxed text-cream-muted">Tenés {total} rutinas disponibles. Elegí cuál hacer hoy, sin horarios rígidos.</p>
       </header>
-      {loading && <p className="py-10 text-center text-sm text-cream-muted">Cargando calendario...</p>}
+      {loading && <PageLoader label="Cargando calendario..." />}
       {!loading && activePacks.length === 0 && (
         <div className="card p-8 text-center">
           <span className="icon-chip mx-auto mb-4"><Icon name="calendar" /></span>

@@ -5,6 +5,7 @@ import VideoPlayer from "../components/VideoPlayer";
 import WorkoutSession from "../components/WorkoutSession";
 import { useAuth } from "../context/AuthContext";
 import Icon from "../components/Icon";
+import PageLoader from "../components/PageLoader";
 import { getPackImage } from "../utils/images";
 
 const DETAILS = [
@@ -56,7 +57,7 @@ export default function RoutineDetailPage() {
       </div>
     );
   }
-  if (!routine) return <div className="section py-20 text-center text-sm text-cream-muted">Cargando rutina...</div>;
+  if (!routine) return <div className="section"><PageLoader label="Cargando rutina..." /></div>;
 
   const poster = getPackImage(routine.subPack.pack);
 

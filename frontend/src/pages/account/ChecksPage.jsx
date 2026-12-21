@@ -18,8 +18,12 @@ export default function ChecksPage() {
   async function createCheck(event) {
     event.preventDefault();
     const note = form.note.trim();
-    if (form.visibility === "publico" && !note) {
-      setError("Escribí algo para compartir con la comunidad.");
+    if (!note) {
+      setError(
+        form.visibility === "publico"
+          ? "Escribí algo para compartir con la comunidad."
+          : "Escribí algo para guardar tu check."
+      );
       return;
     }
     setSaving(true);
@@ -67,10 +71,14 @@ export default function ChecksPage() {
             <input type="checkbox" className="h-4 w-4 accent-coral" checked={form.visibility === "publico"} onChange={(event) => { setForm({ ...form, visibility: event.target.checked ? "publico" : "privado" }); setError(""); }} />
             Compartir con la comunidad
           </label>
-          <button type="submit" disabled={saving} className="btn-primary !min-h-10 !px-5 !py-2">{saving ? "Publicando…" : "Publicar check"}</button>
+          <button type="submit" disabled={saving || !form.note.trim()} className="btn-primary !min-h-10 !px-5 !py-2">{saving ? "Publicando…" : "Publicar check"}</button>
         </div>
-        {form.visibility === "publico" && !form.note.trim() && (
-          <p className="rounded-xl bg-coral/10 px-3 py-2 text-xs font-semibold text-coral-dim">Para compartir en la comunidad, escribí primero un mensaje.</p>
+        {!form.note.trim() && !error && (
+          <p className="rounded-xl bg-coral/10 px-3 py-2 text-xs font-semibold text-coral-dim">
+            {form.visibility === "publico"
+              ? "Para compartir en la comunidad, escribí primero un mensaje."
+              : "Escribí un mensaje para guardar tu check."}
+          </p>
         )}
         {error && <p role="alert" className="rounded-xl bg-coral/10 px-3 py-2 text-xs font-semibold text-coral-dim">{error}</p>}
       </form>

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import api from "../api/client";
 import PriceTag from "../components/PriceTag";
+import PageLoader from "../components/PageLoader";
 
 const ALIAS = "KAROLGYM.MP";
 
@@ -99,7 +100,7 @@ export default function CheckoutPage() {
     setTimeout(() => setCopied(""), 1500);
   }
 
-  if (!subPack) return <div className="section py-20 text-cream-muted">Cargando...</div>;
+  if (!subPack) return <div className="section"><PageLoader /></div>;
 
   if (sent) {
     return (

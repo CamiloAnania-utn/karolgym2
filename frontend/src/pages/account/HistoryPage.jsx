@@ -56,7 +56,7 @@ export default function HistoryPage() {
         </div>
       </div>
 
-      <section id="actividad" aria-label="Actividad de las últimas semanas" className="scroll-mt-24">
+      <section id="actividad" aria-label="Actividad desde el primer entrenamiento" className="scroll-mt-24">
         <ActivityHeatmap dailyActivity={summary.dailyActivity} />
       </section>
 

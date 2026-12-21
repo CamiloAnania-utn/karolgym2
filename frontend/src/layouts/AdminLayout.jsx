@@ -1,4 +1,4 @@
-import { NavLink, Outlet, Link } from "react-router-dom";
+import { NavLink, Outlet, Link, useLocation } from "react-router-dom";
 import Icon from "../components/Icon";
 import Logo from "../components/Logo";
 
@@ -13,6 +13,8 @@ const LINKS = [
 ];
 
 export default function AdminLayout() {
+  const location = useLocation();
+
   return (
     <div className="min-h-screen bg-ink lg:grid lg:grid-cols-[272px_minmax(0,1fr)]">
       <aside className="bg-cocoa text-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:border-r lg:border-white/10">
@@ -74,7 +76,9 @@ export default function AdminLayout() {
       </aside>
 
       <main className="section min-w-0 py-6 sm:py-8 lg:py-10">
-        <Outlet />
+        <div key={location.pathname} className="animate-page-enter">
+          <Outlet />
+        </div>
       </main>
     </div>
   );

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import api from "../../api/client";
 import Icon from "../../components/Icon";
+import PageLoader from "../../components/PageLoader";
 
 const STATUS_LABEL = { pendiente: "Pendiente", confirmado: "Confirmado", rechazado: "Rechazado" };
 const STATUS_STYLE = {
@@ -40,7 +41,7 @@ export default function MyPurchasesPage() {
       {error && <p role="alert" className="mb-4 rounded-2xl bg-coral/10 p-4 text-sm font-semibold text-coral-dim">{error}</p>}
 
       {loading ? (
-        <p className="text-sm text-cream-muted">Cargando compras…</p>
+        <PageLoader label="Cargando compras…" />
       ) : purchases.length === 0 ? (
         <div className="card p-8 text-center">
           <span className="icon-chip mx-auto mb-4"><Icon name="bag" /></span>

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import api from "../../api/client";
 import LevelBadge from "../../components/LevelBadge";
 import Icon from "../../components/Icon";
+import PageLoader from "../../components/PageLoader";
 import { getPackImage } from "../../utils/images";
 
 export default function MyPacksPage() {
@@ -20,7 +21,7 @@ export default function MyPacksPage() {
         <h1 className="mt-1 page-title">Mis packs</h1>
         <p className="mt-2 text-sm text-cream-muted">Todo lo que tenés disponible para entrenar a tu ritmo.</p>
       </header>
-      {loading && <p className="py-10 text-center text-sm text-cream-muted">Cargando tus packs...</p>}
+      {loading && <PageLoader label="Cargando tus packs..." />}
       {!loading && activePacks.length === 0 && (
         <div className="card p-8 text-center sm:p-12">
           <span className="icon-chip mx-auto mb-4"><Icon name="pack" /></span>

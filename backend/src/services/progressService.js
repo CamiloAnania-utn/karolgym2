@@ -1,7 +1,7 @@
 const { CompletedWorkout, UserPack, SubPack, Routine } = require("../models");
 
 // Resumen de progreso del usuario: total de rutinas completadas, racha de semanas
-// y actividad diaria de las ultimas 12 semanas (para el heatmap).
+// y actividad diaria desde el primer entrenamiento registrado hasta hoy (para el heatmap).
 // El calculo de semanas es el mismo (criterio identico) que el que antes hacia el
 // frontend en HistoryPage (computeWeekStreak); vive aqui para que cualquier
 // pantalla o servicio lo pueda reutilizar.
@@ -74,17 +74,23 @@ function computeWeekStreak(dates) {
   return streak;
 }
 
-// Ultimos 84 dias (12 semanas) con { date, trained }, para el heatmap visual.
+// Actividad diaria desde el primer entrenamiento registrado hasta hoy:
+// un item { date, trained } por día, para el heatmap visual.
 function buildDailyActivity(completedDates) {
+  if (completedDates.length === 0) return [];
+
   const trainedDays = new Set(completedDates.map((d) => toLocalDateKey(new Date(d))));
-  const days = [];
+  const firstTrainedKey = [...trainedDays].sort()[0]; // YYYY-MM-DD, ordena cronológicamente
+
+  const cursor = new Date(`${firstTrainedKey}T12:00:00`);
   const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  for (let i = 83; i >= 0; i--) {
-    const d = new Date(today);
-    d.setDate(d.getDate() - i);
-    const key = toLocalDateKey(d);
+  today.setHours(12, 0, 0, 0);
+
+  const days = [];
+  while (cursor <= today) {
+    const key = toLocalDateKey(cursor);
     days.push({ date: key, trained: trainedDays.has(key) });
+    cursor.setDate(cursor.getDate() + 1);
   }
   return days;
 }

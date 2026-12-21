@@ -47,7 +47,7 @@ export default function HomePage() {
           }
         });
       },
-      { threshold: 0.12, rootMargin: "0px 0px -6% 0px" }
+      { threshold: 0.05, rootMargin: "0px 0px -4% 0px" }
     );
     elements.forEach((element) => observer.observe(element));
     return () => observer.disconnect();
@@ -55,7 +55,7 @@ export default function HomePage() {
 
   return (
     <div className="overflow-hidden">
-      <section className="relative h-[calc(100svh-72px)] min-h-[480px] w-full overflow-hidden bg-cocoa" aria-labelledby="home-hero-title">
+      <section className="relative flex min-h-[max(460px,calc(100svh-72px))] w-full flex-col justify-end overflow-hidden bg-cocoa" aria-labelledby="home-hero-title">
         <img
           src={HERO_IMAGE}
           alt="Persona entrenando al aire libre"
@@ -63,17 +63,17 @@ export default function HomePage() {
           fetchPriority="high"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-cocoa/95 via-cocoa/25 to-cocoa/45" />
-        <div className="absolute -right-16 top-16 h-56 w-56 rounded-full bg-peach/20 blur-3xl" />
+        <div className="pointer-events-none absolute -right-16 top-16 h-56 w-56 rounded-full bg-peach/20 blur-3xl" />
 
-        <p className="hero-copy detail-text absolute inset-x-5 top-7 text-center text-3xl text-white/90 sm:top-10 sm:text-4xl">
+        <p className="hero-copy pointer-events-none absolute inset-x-5 top-7 z-10 text-center font-signature text-3xl text-white/90 sm:top-10 sm:text-4xl">
           Entrená · Movete · Sentite bien
         </p>
 
-        <div className="hero-copy absolute inset-x-0 bottom-0 px-5 pb-28 text-center text-white sm:px-10 md:pb-14">
+        <div className="hero-copy relative z-10 px-5 pb-28 text-center text-white sm:px-10 sm:pb-16">
           <h1 id="home-hero-title" className="mx-auto max-w-5xl font-display text-5xl leading-[0.95] sm:text-7xl lg:text-8xl">
             Tu mejor versión también se entrena.
           </h1>
-          <Link to="/packs" className="mt-6 inline-flex items-center gap-2 rounded-full bg-coral px-7 py-3.5 text-sm font-bold text-white shadow-lg transition hover:bg-coral-dim">
+          <Link to="/packs" className="mt-6 inline-flex items-center gap-2 rounded-full bg-coral px-7 py-3.5 text-sm font-bold text-white shadow-lg transition hover:bg-coral-dim active:scale-[0.98]">
             Empezar hoy <Icon name="arrow-right" size={18} />
           </Link>
         </div>

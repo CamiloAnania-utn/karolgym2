@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import api from "../api/client";
 import SubPackOption from "../components/SubPackOption";
 import Icon from "../components/Icon";
+import PageLoader from "../components/PageLoader";
 import { getPackImage } from "../utils/images";
 
 export default function PackDetailPage() {
@@ -19,7 +20,7 @@ export default function PackDetailPage() {
   }, [slug]);
 
   if (error) return <div className="section py-20 text-center text-cream-muted">{error}</div>;
-  if (!pack) return <div className="section py-20 text-center text-sm text-cream-muted">Cargando pack...</div>;
+  if (!pack) return <div className="section"><PageLoader label="Cargando pack..." /></div>;
 
   return (
     <div className="section max-w-5xl py-6 sm:py-10">

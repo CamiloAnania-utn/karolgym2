@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import api from "../../api/client";
 import FreeContentCard from "../../components/FreeContentCard";
 import Icon from "../../components/Icon";
+import PageLoader from "../../components/PageLoader";
 
 export default function FavoritesPage() {
   const [freeContents, setFreeContents] = useState([]);
@@ -25,7 +26,7 @@ export default function FavoritesPage() {
         <h1 className="mt-1 page-title">Mis favoritos</h1>
         <p className="mt-2 text-sm text-cream-muted">Ese contenido que querés volver a ver, siempre a mano.</p>
       </header>
-      {loading && <p className="py-10 text-center text-sm text-cream-muted">Cargando favoritos...</p>}
+      {loading && <PageLoader label="Cargando favoritos..." />}
       {!loading && isEmpty && (
         <div className="card p-8 text-center sm:p-12">
           <span className="icon-chip mx-auto mb-4"><Icon name="heart" /></span>

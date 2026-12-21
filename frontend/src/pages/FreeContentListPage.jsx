@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import api from "../api/client";
 import FreeContentCard from "../components/FreeContentCard";
 import Icon from "../components/Icon";
+import PageLoader from "../components/PageLoader";
 
 const CATEGORIES = ["Tecnica", "Movilidad", "CORE", "Running", "Caminatas"];
 
@@ -46,7 +47,7 @@ export default function FreeContentListPage() {
       </div>
 
       {loading ? (
-        <p className="py-20 text-center text-sm text-cream-muted">Cargando contenido...</p>
+        <PageLoader label="Cargando contenido..." />
       ) : (
         <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
           {items.map((item) => <FreeContentCard key={item.id} item={item} />)}

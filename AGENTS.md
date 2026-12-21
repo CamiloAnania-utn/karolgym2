@@ -117,7 +117,7 @@ Reglas importantes:
 - Los cupones se previsualizan antes de comprar y su descuento nunca supera el precio base. La validación y el consumo de usos son atómicos (transacción con lock); si la compra se rechaza, se devuelve el uso.
 - El listado público de contenido gratuito no incluye `videoUrl`; el detalle solo lo entrega con sesión (`attachUserIfPresent`).
 - Registrar un entreno con `POST /api/cuenta/historial` no duplica la misma rutina el mismo día y valida existencia y acceso.
-- Los checks públicos requieren un texto no vacío (se recorta antes de guardar); el muro de comunidad excluye notas vacías. Un check privado puede no tener texto.
+- Los checks requieren siempre un texto no vacío (se recorta antes de guardar), tanto públicos como privados; el muro de comunidad además excluye notas vacías.
 
 ## Endpoints de la API
 

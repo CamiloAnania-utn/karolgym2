@@ -6,6 +6,7 @@ import PriceTag from "../components/PriceTag";
 import LevelBadge from "../components/LevelBadge";
 import RoutineRow from "../components/RoutineRow";
 import Icon from "../components/Icon";
+import PageLoader from "../components/PageLoader";
 import { getPackImage } from "../utils/images";
 
 export default function SubPackDetailPage() {
@@ -26,7 +27,7 @@ export default function SubPackDetailPage() {
   }, [id]);
 
   if (error) return <div className="section py-20 text-center text-cream-muted">{error}</div>;
-  if (!subPack) return <div className="section py-20 text-center text-sm text-cream-muted">Cargando...</div>;
+  if (!subPack) return <div className="section"><PageLoader /></div>;
 
   const equipment = [...new Set(
     subPack.routines

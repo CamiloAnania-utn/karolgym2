@@ -5,12 +5,22 @@
 @layer base {
   html {
     scroll-behavior: smooth;
-    scroll-padding-top: 72px;
+    scroll-padding-top: calc(72px + env(safe-area-inset-top));
     background: #f8f3ec;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    overflow-x: clip;
   }
   body {
     @apply bg-ink text-cream font-body antialiased;
     min-width: 320px;
+    overflow-x: clip;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  #root {
+    min-height: 100svh;
   }
   h1, h2 {
     @apply font-display tracking-normal;
@@ -50,7 +60,7 @@
     @apply rounded-[22px] border border-ink-line bg-ink-surface shadow-card;
   }
   .input {
-    @apply w-full rounded-2xl border border-ink-line bg-white/70 px-4 py-3.5 text-cream
+    @apply w-full rounded-2xl border border-ink-line bg-white/70 px-4 py-3.5 text-base text-cream
            placeholder:text-cream-muted/70 transition-colors focus:border-coral focus:bg-white
            focus:outline-none focus:ring-2 focus:ring-coral/10;
   }
@@ -116,6 +126,24 @@
   opacity: 1;
   transform: translate3d(0, 0, 0);
   will-change: auto;
+}
+
+/* Transición al entrar a una nueva pantalla: la página aparece completa y suave. */
+@keyframes page-enter {
+  from { opacity: 0; transform: translate3d(0, 12px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+.animate-page-enter {
+  animation: page-enter 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Evita el zoom automático de iOS al enfocar campos en celulares. */
+@media (max-width: 640px) {
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
 }
 
 /* Transiciones suaves para entreno, checks y modales. */
