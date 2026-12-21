@@ -5,13 +5,7 @@ import { useAuth } from "../context/AuthContext";
 import PackCard from "../components/PackCard";
 import FreeContentCard from "../components/FreeContentCard";
 import Icon from "../components/Icon";
-import { HERO_IMAGE } from "../utils/images";
-
-const SHORTCUTS = [
-  { to: "/gratis", icon: "video", title: "Contenido gratis", text: "Explorá y empezá" },
-  { to: "/packs", icon: "dumbbell", title: "Packs de entrenamiento", text: "Elegí tu versión" },
-  { to: "/personalizados", icon: "sparkles", title: "Personalizados 1:1", text: "Tu plan, a medida" },
-];
+import { HERO_IMAGE, PERSONALIZED_IMAGE } from "../utils/images";
 
 export default function HomePage() {
   const { user } = useAuth();
@@ -54,7 +48,7 @@ export default function HomePage() {
   }, [packs, freeContent, nextRoutine]);
 
   return (
-    <div className="overflow-hidden">
+    <div>
       <section className="relative flex min-h-[max(460px,calc(100svh-72px))] w-full flex-col justify-end overflow-hidden bg-cocoa" aria-labelledby="home-hero-title">
         <img
           src={HERO_IMAGE}
@@ -79,20 +73,8 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="section py-6 sm:py-10" data-reveal>
-        <div className="mx-auto grid max-w-4xl grid-cols-3 gap-2 sm:gap-4">
-          {SHORTCUTS.map((item) => (
-            <Link key={item.to} to={item.to} className="card flex min-h-[132px] flex-col items-center justify-center p-3 text-center transition-all hover:-translate-y-1 hover:shadow-soft sm:min-h-[150px] sm:p-5">
-              <span className="icon-chip mb-3 bg-[#F8E4D4]"><Icon name={item.icon} size={22} /></span>
-              <span className="font-display text-xs font-bold leading-tight sm:text-base">{item.title}</span>
-              <span className="mt-1 hidden text-xs text-cream-muted sm:block">{item.text}</span>
-            </Link>
-          ))}
-        </div>
-      </section>
-
       {nextRoutine && (
-        <section className="section pt-6" data-reveal>
+        <section className="section pt-8 sm:pt-10" data-reveal>
           <div className="card flex flex-col gap-5 overflow-hidden bg-[#F4E4D5] p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
             <div className="flex items-center gap-4">
               <span className="icon-chip h-14 w-14 rounded-full bg-coral text-white"><Icon name="play" size={23} /></span>
@@ -142,13 +124,25 @@ export default function HomePage() {
         </section>
       )}
 
-      <section className="section py-14 sm:py-20" data-reveal>
-        <div className="relative overflow-hidden rounded-[30px] bg-[#F2C6A7] p-7 sm:p-12">
-          <div className="absolute -right-12 -top-16 h-56 w-56 rounded-full border-[35px] border-white/20" />
-          <div className="relative max-w-xl">
-            <span className="icon-chip mb-5 bg-white/45"><Icon name="sparkles" /></span>
-            <h2 className="font-display text-3xl font-extrabold sm:text-4xl">Tu cuerpo no es un molde.<br />Tu plan tampoco.</h2>
-            <p className="mt-4 text-sm leading-relaxed text-cocoa/70">Contanos tu objetivo y tu disponibilidad. Diseñamos un plan personalizado para acompañarte de cerca.</p>
+      <section
+        className="relative -mb-[calc(7.5rem+env(safe-area-inset-bottom))] flex min-h-[max(460px,calc(100svh-72px))] w-full items-center overflow-hidden bg-cocoa md:mb-0"
+        data-reveal
+        aria-labelledby="personalizados-cta-title"
+      >
+        <img
+          src={PERSONALIZED_IMAGE}
+          alt="Entrenadora personal guiando a una alumna durante su entrenamiento"
+          className="absolute inset-0 h-full w-full object-cover object-[62%_center] sm:object-[center_20%]"
+          loading="lazy"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-cocoa/95 via-cocoa/80 to-cocoa/35" />
+        <div className="absolute inset-0 bg-gradient-to-t from-cocoa/70 via-transparent to-transparent" />
+        <div className="section relative pb-16 text-white md:pb-0">
+          <div className="max-w-xl">
+            <h2 id="personalizados-cta-title" className="font-display text-3xl font-extrabold leading-tight sm:text-4xl lg:text-5xl">
+              Potenciá tus habilidades con entrenamientos personalizados
+            </h2>
+            <p className="mt-4 font-signature text-3xl text-white/95 sm:text-4xl">¿Qué estás esperando?</p>
             <Link to="/personalizados" className="btn-primary mt-6">Conocer planes 1:1 <Icon name="arrow-right" size={17} /></Link>
           </div>
         </div>

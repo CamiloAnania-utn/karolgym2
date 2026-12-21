@@ -14,6 +14,7 @@ const CATEGORY_IMAGES = {
 
 export const HERO_IMAGE = "https://images.unsplash.com/photo-1486218119243-13883505764c?auto=format&fit=crop&w=1600&q=90";
 export const WALK_IMAGE = "https://images.unsplash.com/photo-1476480862126-209bfaa8edc8?auto=format&fit=crop&w=1200&q=85";
+export const PERSONALIZED_IMAGE = "/personalizados-cta.jpg";
 export const PROFILE_IMAGE = "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=300&q=85";
 
 export function getPackImage(pack = {}, index = 0) {
