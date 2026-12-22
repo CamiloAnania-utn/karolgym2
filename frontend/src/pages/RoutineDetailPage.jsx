@@ -106,25 +106,8 @@ export default function RoutineDetailPage() {
         )}
       </VideoPlayer>
 
-      <dl className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {DETAILS.filter((detail) => routine[detail.key]).map((detail) => (
-          <div key={detail.key} className="card min-w-0 p-4 shadow-none">
-            <Icon name={detail.icon} size={19} className="mb-3 text-coral" />
-            <dt className="text-[10px] font-bold uppercase tracking-wide text-cream-muted">{detail.label}</dt>
-            <dd className="mt-1 break-words font-display text-sm font-bold">{routine[detail.key]}{detail.suffix || ""}</dd>
-          </div>
-        ))}
-      </dl>
-
-      {routine.description && (
-        <section className="mt-8">
-          <h2 className="font-display text-xl font-extrabold">Sobre esta rutina</h2>
-          <p className="mt-3 text-sm leading-7 text-cream-muted sm:text-base">{routine.description}</p>
-        </section>
-      )}
-
       {routine.exercises?.length > 0 && (
-        <section className="mt-8">
+        <section className="mt-7">
           <h2 className="font-display text-xl font-extrabold">Ejercicios de hoy</h2>
           <p className="mt-1 text-sm text-cream-muted">Ya están cargados en tu entreno con la cantidad de series de cada uno.</p>
           <div className="mt-4 grid gap-2 sm:grid-cols-2">
@@ -140,6 +123,23 @@ export default function RoutineDetailPage() {
           </div>
         </section>
       )}
+
+      {routine.description && (
+        <section className="mt-8">
+          <h2 className="font-display text-xl font-extrabold">Sobre esta rutina</h2>
+          <p className="mt-3 text-sm leading-7 text-cream-muted sm:text-base">{routine.description}</p>
+        </section>
+      )}
+
+      <dl className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {DETAILS.filter((detail) => routine[detail.key]).map((detail) => (
+          <div key={detail.key} className="card min-w-0 p-4 shadow-none">
+            <Icon name={detail.icon} size={19} className="mb-3 text-coral" />
+            <dt className="text-[10px] font-bold uppercase tracking-wide text-cream-muted">{detail.label}</dt>
+            <dd className="mt-1 break-words font-display text-sm font-bold">{routine[detail.key]}{detail.suffix || ""}</dd>
+          </div>
+        ))}
+      </dl>
 
       <div className="mt-8">
         {completed ? (
