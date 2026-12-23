@@ -1,13 +1,71 @@
 import { useEffect, useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, Link } from "react-router-dom";
 import api from "../api/client";
 import PriceTag from "../components/PriceTag";
 import PageLoader from "../components/PageLoader";
+import Icon from "../components/Icon";
+import { PAYMENTS_ENABLED } from "../config/flags";
 
 const ALIAS = "KAROLGYM.MP";
 
-export default function CheckoutPage() {
-  const { subPackId } = useParams();
+function PaymentsOffCheckout({ subPackId }) {
+  const [subPack, setSubPack] = useState(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    api
+      .get(`/packs/sub-packs/${subPackId}`)
+      .then((res) => setSubPack(res.data.subPack))
+      .catch(() => setError("No pudimos cargar este pack."));
+  }, [subPackId]);
+
+  if (error) return <div className="section py-20 text-center text-cream-muted">{error}</div>;
+  if (!subPack) return <div className="section"><PageLoader /></div>;
+
+  return (
+    <div className="section max-w-lg py-10 lg:py-14">
+      <Link to={`/sub-packs/${subPack.id}`} className="mb-5 inline-flex items-center gap-2 text-sm font-semibold text-cream-muted hover:text-coral">
+        <Icon name="arrow-left" size={17} /> Volver al pack
+      </Link>
+
+      <h1 className="font-display text-3xl font-extrabold">Coordinar tu pack</h1>
+
+      <div className="card mt-6 flex items-center justify-between gap-4 p-5">
+        <div className="min-w-0">
+          <p className="text-xs uppercase text-cream-muted">{subPack.pack.name}</p>
+          <p className="truncate font-display text-lg font-bold">{subPack.name}</p>
+        </div>
+        <div className="shrink-0 text-right">
+          <p className="text-[10px] font-bold uppercase tracking-wide text-cream-muted">Precio de referencia</p>
+          <PriceTag amount={subPack.price} />
+        </div>
+      </div>
+
+      <div className="card mt-4 border-coral/30 bg-coral/5 p-6 text-center">
+        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-coral/10 text-coral">
+          <Icon name="sparkles" size={23} />
+        </span>
+        <p className="mt-4 font-display text-xl font-bold leading-snug text-cream">
+          Habla con Karol, que te asignará tu pack de entrenamiento.
+        </p>
+        <p className="mt-2 text-sm leading-relaxed text-cream-muted">
+          Cuando lo coordinemos, tu pack va a aparecer activo en tu cuenta.
+        </p>
+      </div>
+
+      <div className="mt-6 flex flex-col gap-2 sm:flex-row">
+        <Link to="/cuenta/packs" className="btn-primary flex-1">
+          Ir a mis packs <Icon name="arrow-right" size={18} />
+        </Link>
+        <Link to={`/sub-packs/${subPack.id}`} className="btn-secondary flex-1">
+          Ver rutinas
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+function CheckoutFlow({ subPackId }) {
   const navigate = useNavigate();
   const [subPack, setSubPack] = useState(null);
   const [method, setMethod] = useState(null);
@@ -252,4 +310,9 @@ export default function CheckoutPage() {
       )}
     </div>
   );
+}
+
+export default function CheckoutPage() {
+  const { subPackId } = useParams();
+  return PAYMENTS_ENABLED ? <CheckoutFlow subPackId={subPackId} /> : <PaymentsOffCheckout subPackId={subPackId} />;
 }

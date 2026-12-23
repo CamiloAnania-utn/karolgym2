@@ -614,7 +614,11 @@ function RoutineForm({ initial, nextOrder, onSave, onCancel }) {
     order: initial?.order ?? "",
     categories: Array.isArray(initial?.categories) ? initial.categories : [],
     exercises: Array.isArray(initial?.exercises)
-      ? initial.exercises.map((exercise) => ({ name: exercise.name || "", sets: Number(exercise.sets) || 4 }))
+      ? initial.exercises.map((exercise) => ({
+          name: exercise.name || "",
+          sets: Number(exercise.sets) || 4,
+          videoUrl: exercise.videoUrl || "",
+        }))
       : [],
     exerciseCategory: "Todos",
     customName: "",
@@ -632,7 +636,11 @@ function RoutineForm({ initial, nextOrder, onSave, onCancel }) {
       level: form.level.trim(),
       objective: form.objective.trim(),
       categories: form.categories.length ? form.categories : (form.objective.trim() ? [form.objective.trim()] : []),
-      exercises: form.exercises.map((exercise) => ({ name: exercise.name.trim(), sets: Number(exercise.sets) })),
+      exercises: form.exercises.map((exercise) => ({
+        name: exercise.name.trim(),
+        sets: Number(exercise.sets),
+        ...(exercise.videoUrl?.trim() ? { videoUrl: exercise.videoUrl.trim() } : {}),
+      })),
     };
     if (payload.durationMinutes === undefined || Number.isNaN(payload.durationMinutes)) delete payload.durationMinutes;
     const order = normalizeOrder(form.order);
@@ -687,6 +695,16 @@ function RoutineForm({ initial, nextOrder, onSave, onCancel }) {
         position === index
           ? { ...exercise, sets: Math.min(20, Math.max(1, Number(exercise.sets) + delta)) }
           : exercise
+      )),
+    }));
+  }
+
+  function updateExerciseVideo(index, value) {
+    setForm((current) => ({
+      ...current,
+      templateId: null,
+      exercises: current.exercises.map((exercise, position) => (
+        position === index ? { ...exercise, videoUrl: value } : exercise
       )),
     }));
   }
@@ -822,44 +840,60 @@ function RoutineForm({ initial, nextOrder, onSave, onCancel }) {
             {form.exercises.map((exercise, index) => (
               <li
                 key={`${exercise.name}-${index}`}
-                className="animate-pop-in flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-ink-line bg-ink-surface px-3 py-2"
+                className="animate-pop-in rounded-2xl border border-ink-line bg-ink-surface px-3 py-2"
               >
-                <div className="flex min-w-0 flex-1 items-center gap-2">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-coral/10 text-[11px] font-bold text-coral">
-                    {index + 1}
-                  </span>
-                  <p className="truncate text-sm font-semibold">{exercise.name}</p>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex min-w-0 flex-1 items-center gap-2">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-coral/10 text-[11px] font-bold text-coral">
+                      {index + 1}
+                    </span>
+                    <p className="truncate text-sm font-semibold">{exercise.name}</p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => changeSets(index, -1)}
+                      disabled={Number(exercise.sets) <= 1}
+                      aria-label={`Restar una serie a ${exercise.name}`}
+                      className="flex h-7 w-7 items-center justify-center rounded-lg border border-ink-line text-sm font-bold text-cream-muted transition-colors hover:border-coral hover:text-coral disabled:opacity-40"
+                    >
+                      −
+                    </button>
+                    <span className="min-w-[62px] text-center text-xs font-bold text-cream">
+                      {exercise.sets} {Number(exercise.sets) === 1 ? "serie" : "series"}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => changeSets(index, 1)}
+                      disabled={Number(exercise.sets) >= 20}
+                      aria-label={`Sumar una serie a ${exercise.name}`}
+                      className="flex h-7 w-7 items-center justify-center rounded-lg border border-ink-line text-sm font-bold text-cream-muted transition-colors hover:border-coral hover:text-coral disabled:opacity-40"
+                    >
+                      +
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => removeExercise(index)}
+                      aria-label={`Quitar ${exercise.name}`}
+                      className="ml-1 flex h-7 w-7 items-center justify-center rounded-lg text-cream-muted transition-colors hover:bg-coral/10 hover:text-coral"
+                    >
+                      <Icon name="trash" size={14} />
+                    </button>
+                  </div>
                 </div>
-                <div className="flex shrink-0 items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => changeSets(index, -1)}
-                    disabled={Number(exercise.sets) <= 1}
-                    aria-label={`Restar una serie a ${exercise.name}`}
-                    className="flex h-7 w-7 items-center justify-center rounded-lg border border-ink-line text-sm font-bold text-cream-muted transition-colors hover:border-coral hover:text-coral disabled:opacity-40"
-                  >
-                    −
-                  </button>
-                  <span className="min-w-[62px] text-center text-xs font-bold text-cream">
-                    {exercise.sets} {Number(exercise.sets) === 1 ? "serie" : "series"}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => changeSets(index, 1)}
-                    disabled={Number(exercise.sets) >= 20}
-                    aria-label={`Sumar una serie a ${exercise.name}`}
-                    className="flex h-7 w-7 items-center justify-center rounded-lg border border-ink-line text-sm font-bold text-cream-muted transition-colors hover:border-coral hover:text-coral disabled:opacity-40"
-                  >
-                    +
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => removeExercise(index)}
-                    aria-label={`Quitar ${exercise.name}`}
-                    className="ml-1 flex h-7 w-7 items-center justify-center rounded-lg text-cream-muted transition-colors hover:bg-coral/10 hover:text-coral"
-                  >
-                    <Icon name="trash" size={14} />
-                  </button>
+                <div className="mt-2 flex items-center gap-2">
+                  <input
+                    type="url"
+                    inputMode="url"
+                    className="input !py-1.5 text-xs"
+                    placeholder="Link de YouTube Shorts para la técnica (opcional)"
+                    aria-label={`Link del video de técnica para ${exercise.name}`}
+                    value={exercise.videoUrl || ""}
+                    onChange={(event) => updateExerciseVideo(index, event.target.value)}
+                  />
+                  {exercise.videoUrl?.trim() && (
+                    <span className="shrink-0 text-[10px] font-bold text-moss">Video cargado</span>
+                  )}
                 </div>
               </li>
             ))}

@@ -8,6 +8,7 @@ import RoutineRow from "../components/RoutineRow";
 import Icon from "../components/Icon";
 import PageLoader from "../components/PageLoader";
 import { getPackImage } from "../utils/images";
+import { PAYMENTS_ENABLED } from "../config/flags";
 
 export default function SubPackDetailPage() {
   const { id } = useParams();
@@ -67,7 +68,7 @@ export default function SubPackDetailPage() {
           </div>
           <div className="px-2 text-center">
             <p className="mx-auto mb-1 flex h-[18px] items-center justify-center text-lg font-bold text-coral">$</p>
-            <p className="text-[10px] text-cream-muted">Inversión</p>
+            <p className="text-[10px] text-cream-muted">Precio de referencia</p>
             <div className="mt-0.5 text-xs sm:text-base"><PriceTag amount={subPack.price} /></div>
           </div>
         </div>
@@ -92,9 +93,11 @@ export default function SubPackDetailPage() {
           {owned ? (
             <a href="#rutinas" className="btn-primary w-full">Ver mis rutinas <Icon name="arrow-right" size={18} /></a>
           ) : user ? (
-            <Link to={`/checkout/${subPack.id}`} className="btn-primary w-full">Quiero este pack <Icon name="arrow-right" size={18} /></Link>
+            <Link to={`/checkout/${subPack.id}`} className="btn-primary w-full">
+              {PAYMENTS_ENABLED ? "Quiero este pack" : "Coordinar mi pack"} <Icon name="arrow-right" size={18} />
+            </Link>
           ) : (
-            <Link to="/ingresar" state={{ from: `/sub-packs/${id}` }} className="btn-primary w-full">Iniciar sesión para comprar <Icon name="arrow-right" size={18} /></Link>
+            <Link to="/ingresar" state={{ from: `/sub-packs/${id}` }} className="btn-primary w-full">Iniciar sesión <Icon name="arrow-right" size={18} /></Link>
           )}
           {owned && <p className="mt-3 flex items-center justify-center gap-1.5 text-xs font-semibold text-moss"><Icon name="check" size={15} /> Este pack ya está activo en tu cuenta</p>}
         </div>

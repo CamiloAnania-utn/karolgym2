@@ -20,18 +20,27 @@ export function AuthProvider({ children }) {
       .finally(() => setLoading(false));
   }, []);
 
-  async function login(email, password) {
-    const res = await api.post("/auth/login", { email, password });
-    localStorage.setItem("karolgym_token", res.data.token);
-    setUser(res.data.user);
-    return res.data.user;
+  function applySession(token, loggedUser) {
+    localStorage.setItem("karolgym_token", token);
+    setUser(loggedUser);
+    return loggedUser;
   }
 
+  async function login(email, password) {
+    const res = await api.post("/auth/login", { email, password });
+    return applySession(res.data.token, res.data.user);
+  }
+
+  // Alta de la primera administradora (solo funciona si la base no tiene usuarios).
+  async function setupAdmin(name, email, password) {
+    const res = await api.post("/auth/setup-admin", { name, email, password });
+    return applySession(res.data.token, res.data.user);
+  }
+
+  // El registro publico esta cerrado en el MVP; se conserva por si se reactiva el flag.
   async function register(name, email, password) {
     const res = await api.post("/auth/register", { name, email, password });
-    localStorage.setItem("karolgym_token", res.data.token);
-    setUser(res.data.user);
-    return res.data.user;
+    return applySession(res.data.token, res.data.user);
   }
 
   function logout() {
@@ -40,7 +49,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, setUser, loading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, setUser, loading, login, setupAdmin, register, logout }}>
       {children}
     </AuthContext.Provider>
   );

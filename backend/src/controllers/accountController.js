@@ -1,3 +1,4 @@
+const bcrypt = require("bcryptjs");
 const { Op } = require("sequelize");
 const { UserPack, SubPack, Pack, Routine, Favorite, FreeContent, CompletedWorkout, User, NotificationSetting } = require("../models");
 const { getUserProgressSummary, getNextSuggestedRoutine } = require("../services/progressService");
@@ -24,6 +25,24 @@ exports.updateProfile = async (req, res) => {
   if (avatarUrl !== undefined) user.avatarUrl = avatarUrl;
   await user.save();
   res.json({ user: { id: user.id, name: user.name, email: user.email, phone: user.phone, avatarUrl: user.avatarUrl } });
+};
+
+// Cambio de contraseña para clientas (por ejemplo, al reemplazar la temporal que crea Karol).
+exports.changePassword = async (req, res) => {
+  const { currentPassword, newPassword } = req.body || {};
+  if (typeof currentPassword !== "string" || typeof newPassword !== "string" || !currentPassword || !newPassword) {
+    return res.status(400).json({ error: "Completá la contraseña actual y la nueva" });
+  }
+  if (newPassword.length < 6 || newPassword.length > 100) {
+    return res.status(400).json({ error: "La nueva contraseña debe tener entre 6 y 100 caracteres" });
+  }
+  const user = await User.findByPk(req.user.id);
+  if (!user) return res.status(404).json({ error: "Usuaria no encontrada" });
+  const valid = await bcrypt.compare(currentPassword, user.passwordHash);
+  if (!valid) return res.status(400).json({ error: "La contraseña actual no es correcta" });
+  user.passwordHash = await bcrypt.hash(newPassword, 10);
+  await user.save();
+  res.json({ ok: true });
 };
 
 exports.updateNotificationSettings = async (req, res) => {

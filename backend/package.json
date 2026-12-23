@@ -9,6 +9,7 @@
     "start": "node src/server.js",
     "seed": "node src/seed/seed.js",
     "seed:users": "node src/seed/demoUsers.js",
+    "create:admin": "node src/seed/createAdmin.js",
     "migrate": "sequelize-cli db:migrate",
     "migrate:status": "sequelize-cli db:migrate:status",
     "migrate:undo": "sequelize-cli db:migrate:undo"

@@ -38,6 +38,7 @@ router.post("/compras/:id/rechazar", wrap(ctrl.rejectPurchase));
 
 // Usuarios / alumnos
 router.get("/usuarios", wrap(ctrl.listUsers));
+router.post("/usuarios", wrap(ctrl.createUser));
 router.get("/usuarios/:id", wrap(ctrl.getUserDetail));
 router.post("/usuarios/toggle-pack", wrap(ctrl.toggleUserPack));
 

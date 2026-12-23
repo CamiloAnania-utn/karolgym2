@@ -21,6 +21,38 @@ export default function ProfilePage() {
   const [activePacks, setActivePacks] = useState([]);
   const [summary, setSummary] = useState({ totalCompleted: 0, weekStreak: 0 });
   const [nextRoutine, setNextRoutine] = useState(null);
+  const [passwordForm, setPasswordForm] = useState({ currentPassword: "", newPassword: "", confirm: "" });
+  const [passwordSaving, setPasswordSaving] = useState(false);
+  const [passwordMessage, setPasswordMessage] = useState("");
+  const [passwordError, setPasswordError] = useState("");
+
+  async function changePassword(event) {
+    event.preventDefault();
+    if (passwordSaving) return;
+    setPasswordMessage("");
+    setPasswordError("");
+    if (passwordForm.newPassword.length < 6) {
+      setPasswordError("La nueva contraseña debe tener al menos 6 caracteres.");
+      return;
+    }
+    if (passwordForm.newPassword !== passwordForm.confirm) {
+      setPasswordError("Las contraseñas nuevas no coinciden.");
+      return;
+    }
+    setPasswordSaving(true);
+    try {
+      await api.put("/cuenta/password", {
+        currentPassword: passwordForm.currentPassword,
+        newPassword: passwordForm.newPassword,
+      });
+      setPasswordForm({ currentPassword: "", newPassword: "", confirm: "" });
+      setPasswordMessage("Contraseña actualizada correctamente.");
+    } catch (err) {
+      setPasswordError(err.response?.data?.error || "No pudimos cambiar la contraseña.");
+    } finally {
+      setPasswordSaving(false);
+    }
+  }
 
   useEffect(() => {
     api.get("/cuenta/perfil").then((res) => {
@@ -187,6 +219,61 @@ export default function ProfilePage() {
               <input id="profile-phone" className="input" value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} />
             </div>
             <button type="submit" className="btn-primary">{saved ? "Guardado ✓" : "Guardar cambios"}</button>
+          </form>
+          <form onSubmit={changePassword} className="space-y-4">
+            <div>
+              <h3 className="font-display text-base font-bold">Cambiar contraseña</h3>
+              <p className="mt-1 text-xs text-cream-muted">Si Karol te dio una contraseña temporal, podés reemplazarla por una tuya.</p>
+            </div>
+            <div>
+              <label className="label" htmlFor="current-password">Contraseña actual</label>
+              <input
+                id="current-password"
+                type="password"
+                autoComplete="current-password"
+                required
+                className="input"
+                value={passwordForm.currentPassword}
+                onChange={(event) => setPasswordForm({ ...passwordForm, currentPassword: event.target.value })}
+              />
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="label" htmlFor="new-password">Nueva contraseña</label>
+                <input
+                  id="new-password"
+                  type="password"
+                  autoComplete="new-password"
+                  required
+                  minLength={6}
+                  maxLength={100}
+                  className="input"
+                  placeholder="Mínimo 6 caracteres"
+                  value={passwordForm.newPassword}
+                  onChange={(event) => setPasswordForm({ ...passwordForm, newPassword: event.target.value })}
+                />
+              </div>
+              <div>
+                <label className="label" htmlFor="confirm-password">Repetir nueva contraseña</label>
+                <input
+                  id="confirm-password"
+                  type="password"
+                  autoComplete="new-password"
+                  required
+                  minLength={6}
+                  maxLength={100}
+                  className="input"
+                  placeholder="Otra vez la nueva"
+                  value={passwordForm.confirm}
+                  onChange={(event) => setPasswordForm({ ...passwordForm, confirm: event.target.value })}
+                />
+              </div>
+            </div>
+            {passwordError && <p role="alert" className="rounded-xl bg-coral/10 p-3 text-sm font-semibold text-coral-dim">{passwordError}</p>}
+            {passwordMessage && <p role="status" className="rounded-xl bg-moss/10 p-3 text-sm font-semibold text-moss">{passwordMessage}</p>}
+            <button type="submit" disabled={passwordSaving} className="btn-secondary">
+              {passwordSaving ? "Actualizando..." : "Actualizar contraseña"}
+            </button>
           </form>
           {notif && (
             <div className="space-y-3">

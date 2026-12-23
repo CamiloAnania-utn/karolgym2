@@ -50,7 +50,6 @@ export default function FreeContentDetailPage() {
             <p className="mx-auto mt-2 max-w-xs text-xs leading-relaxed text-white/75">Es gratis. Solo necesitás una cuenta para reproducirlo y guardar tus favoritos.</p>
             <div className="mt-5 flex flex-col justify-center gap-2 sm:flex-row">
               <Link to="/ingresar" state={{ from: `/gratis/${id}` }} className="btn-primary">Iniciar sesión</Link>
-              <Link to="/crear-cuenta" state={{ from: `/gratis/${id}` }} className="btn-secondary !border-white/30 !bg-white/10 !text-white">Crear cuenta</Link>
             </div>
           </div>
         ) : undefined}

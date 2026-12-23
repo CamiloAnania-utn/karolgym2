@@ -50,7 +50,7 @@ export default function PersonalizedPage() {
               <h2 className="font-display text-2xl font-extrabold">Empecemos por conocerte</h2>
               <p className="mt-3 text-sm leading-relaxed text-cream-muted">Necesitás una cuenta para enviar tu solicitud y consultar su estado.</p>
               <Link to="/ingresar" state={{ from: "/personalizados" }} className="btn-primary mt-6 w-full">Iniciar sesión <Icon name="arrow-right" size={17} /></Link>
-              <Link to="/crear-cuenta" state={{ from: "/personalizados" }} className="btn-secondary mt-3 w-full">Crear cuenta</Link>
+              <p className="mt-3 text-xs leading-relaxed text-cream-muted">¿Todavía no tenés cuenta? Pedile a Karol que te la cree.</p>
             </div>
           )}
 

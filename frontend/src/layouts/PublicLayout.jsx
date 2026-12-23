@@ -21,7 +21,7 @@ export default function PublicLayout() {
     { to: "/", label: "Inicio", icon: "home", end: true },
     { to: "/gratis", label: "Explorar", icon: "compass" },
     { to: "/packs", label: "Packs", icon: "dumbbell" },
-    { to: user ? "/cuenta" : "/ingresar", label: "Mi espacio", icon: "user" },
+    { to: user?.role === "admin" ? "/admin" : "/cuenta", label: user?.role === "admin" ? "Panel" : "Mi espacio", icon: "user" },
   ];
 
   return (
@@ -49,22 +49,13 @@ export default function PublicLayout() {
           </nav>
 
           <div className="hidden items-center gap-2 md:flex">
-            {user ? (
-              <>
-                {user.role === "admin" && <Link to="/admin" className="btn-ghost">Panel</Link>}
-                <Link to="/cuenta" className="btn-secondary !min-h-10 !px-4 !py-2">
-                  <Icon name="user" size={17} /> {user.name.split(" ")[0]}
-                </Link>
-                <button onClick={logout} className="btn-ghost !px-3" aria-label="Cerrar sesión">
-                  <Icon name="logout" size={19} />
-                </button>
-              </>
-            ) : (
-              <>
-                <Link to="/ingresar" className="btn-ghost">Iniciar sesión</Link>
-                <Link to="/crear-cuenta" className="btn-primary !min-h-10 !px-5 !py-2.5">Crear cuenta</Link>
-              </>
-            )}
+            {user.role === "admin" && <Link to="/admin" className="btn-ghost">Panel</Link>}
+            <Link to="/cuenta" className="btn-secondary !min-h-10 !px-4 !py-2">
+              <Icon name="user" size={17} /> {user.name.split(" ")[0]}
+            </Link>
+            <button onClick={logout} className="btn-ghost !px-3" aria-label="Cerrar sesión">
+              <Icon name="logout" size={19} />
+            </button>
           </div>
 
           <button
@@ -90,18 +81,9 @@ export default function PublicLayout() {
                 </NavLink>
               ))}
               <div className="mt-2 flex gap-2 border-t border-ink-line p-2 pt-4">
-                {user ? (
-                  <>
-                    <Link to="/cuenta" className="btn-secondary flex-1">Mi cuenta</Link>
-                    {user.role === "admin" && <Link to="/admin" className="btn-secondary flex-1">Admin</Link>}
-                    <button onClick={logout} className="btn-ghost" aria-label="Cerrar sesión"><Icon name="logout" /></button>
-                  </>
-                ) : (
-                  <>
-                    <Link to="/ingresar" className="btn-secondary flex-1">Ingresar</Link>
-                    <Link to="/crear-cuenta" className="btn-primary flex-1">Crear cuenta</Link>
-                  </>
-                )}
+                <Link to="/cuenta" className="btn-secondary flex-1">Mi cuenta</Link>
+                {user.role === "admin" && <Link to="/admin" className="btn-secondary flex-1">Admin</Link>}
+                <button onClick={logout} className="btn-ghost" aria-label="Cerrar sesión"><Icon name="logout" /></button>
               </div>
             </nav>
           </div>

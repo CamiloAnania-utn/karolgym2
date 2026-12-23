@@ -1,16 +1,19 @@
 import { NavLink, Outlet } from "react-router-dom";
 import Icon from "../components/Icon";
+import { PAYMENTS_ENABLED } from "../config/flags";
 
 const LINKS = [
   { to: "/cuenta", label: "Mi espacio", icon: "home", end: true },
   { to: "/cuenta/packs", label: "Mis packs", icon: "pack" },
-  { to: "/cuenta/compras", label: "Mis compras", icon: "bag" },
+  { to: "/cuenta/compras", label: "Mis compras", icon: "bag", paymentsOnly: true },
   { to: "/cuenta/calendario", label: "Calendario", icon: "calendar" },
   { to: "/cuenta/favoritos", label: "Favoritos", icon: "heart" },
   { to: "/cuenta/historial", label: "Progreso", icon: "chart" },
   { to: "/cuenta/caminatas", label: "Caminatas", icon: "walk" },
   { to: "/cuenta/checks", label: "Checks", icon: "check" },
 ];
+
+const VISIBLE_LINKS = LINKS.filter((link) => PAYMENTS_ENABLED || !link.paymentsOnly);
 
 export default function AccountLayout() {
   return (
@@ -22,7 +25,7 @@ export default function AccountLayout() {
             <h1 className="mt-1 font-display text-2xl font-extrabold">Mi cuenta</h1>
           </div>
           <nav aria-label="Navegación de cuenta" className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 pb-2 sm:mx-0 sm:px-0 lg:flex-col lg:gap-1 lg:overflow-visible lg:p-0">
-            {LINKS.map((link) => (
+            {VISIBLE_LINKS.map((link) => (
               <NavLink
                 key={link.to}
                 to={link.to}

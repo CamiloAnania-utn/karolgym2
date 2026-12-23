@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import api from "../../api/client";
 import Icon from "../../components/Icon";
+import { PAYMENTS_ENABLED } from "../../config/flags";
 
 export default function AdminDashboardPage() {
   const [stats, setStats] = useState(null);
@@ -25,16 +26,17 @@ export default function AdminDashboardPage() {
 
   const cards = [
     { label: "Usuarios", value: stats.totalUsers, icon: "users" },
-    { label: "Compras confirmadas", value: stats.totalPurchasesConfirmed, icon: "bag" },
+    { label: "Compras confirmadas", value: stats.totalPurchasesConfirmed, icon: "bag", paymentsOnly: true },
     {
       label: "Ingresos totales",
       value: new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 }).format(stats.totalRevenue),
       icon: "chart",
       wide: true,
+      paymentsOnly: true,
     },
     { label: "Favoritos guardados", value: stats.totalFavorites, icon: "heart" },
     { label: "Entrenamientos completados", value: stats.totalCompletedWorkouts, icon: "check" },
-  ];
+  ].filter((card) => PAYMENTS_ENABLED || !card.paymentsOnly);
 
   return (
     <div className="mx-auto w-full max-w-[1240px]">
@@ -86,6 +88,7 @@ export default function AdminDashboardPage() {
         </div>
 
         <div className="grid gap-4 md:grid-cols-2">
+          {PAYMENTS_ENABLED && (
           <article className="card overflow-hidden">
             <div className="flex items-center justify-between gap-4 p-5 pb-4 sm:p-6 sm:pb-4">
               <div className="flex min-w-0 items-center gap-3">
@@ -126,6 +129,7 @@ export default function AdminDashboardPage() {
               </Link>
             </div>
           </article>
+          )}
 
           <article className="card overflow-hidden">
             <div className="flex items-center justify-between gap-4 p-5 pb-4 sm:p-6 sm:pb-4">

@@ -1,6 +1,16 @@
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
-const { User, NotificationSetting } = require("../models");
+const { sequelize, User, NotificationSetting } = require("../models");
+const flags = require("../config/flags");
+
+// Lock de Postgres para que dos requests simultaneos no creen dos administradoras.
+const SETUP_LOCK_KEY = 728193;
+
+function withStatus(message, status) {
+  const error = new Error(message);
+  error.status = status;
+  return error;
+}
 
 function signToken(user) {
   return jwt.sign({ id: user.id, role: user.role }, process.env.JWT_SECRET, {
@@ -20,6 +30,10 @@ function toPublicUser(user) {
 }
 
 exports.register = async (req, res) => {
+  // App cerrada: el registro publico queda deshabilitado salvo que se active el flag.
+  if (!flags.registrationOpen) {
+    return res.status(403).json({ error: "El registro está cerrado. Pedile a Karol que te cree la cuenta." });
+  }
   try {
     const { name, email, password } = req.body;
     if (!name || !email || !password) {
@@ -63,4 +77,42 @@ exports.login = async (req, res) => {
 
 exports.me = async (req, res) => {
   res.json({ user: toPublicUser(req.user) });
+};
+
+// Alta inicial: la app arranca sin usuarios y la primera cuenta que se crea es la admin.
+exports.setupStatus = async (req, res) => {
+  const count = await User.count();
+  res.json({ needsSetup: count === 0 });
+};
+
+exports.setupAdmin = async (req, res) => {
+  const { name, email, password } = req.body || {};
+  const cleanName = String(name || "").trim();
+  const cleanEmail = String(email || "").trim().toLowerCase();
+  if (!cleanName || cleanName.length > 120) throw withStatus("Ingresá un nombre válido", 400);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) || cleanEmail.length > 160) {
+    throw withStatus("Ingresá un email válido", 400);
+  }
+  if (typeof password !== "string" || password.length < 6 || password.length > 100) {
+    throw withStatus("La contraseña debe tener entre 6 y 100 caracteres", 400);
+  }
+
+  const user = await sequelize.transaction(async (transaction) => {
+    await sequelize.query("SELECT pg_advisory_xact_lock(:key)", {
+      replacements: { key: SETUP_LOCK_KEY },
+      transaction,
+    });
+    const count = await User.count({ transaction });
+    if (count > 0) throw withStatus("La cuenta de administradora ya fue creada", 403);
+
+    const passwordHash = await bcrypt.hash(password, 10);
+    const created = await User.create(
+      { name: cleanName, email: cleanEmail, passwordHash, role: "admin" },
+      { transaction }
+    );
+    await NotificationSetting.create({ userId: created.id }, { transaction });
+    return created;
+  });
+
+  res.status(201).json({ token: signToken(user), user: toPublicUser(user) });
 };

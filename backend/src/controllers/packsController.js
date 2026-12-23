@@ -1,5 +1,15 @@
 const { Pack, SubPack, Routine, UserPack } = require("../models");
 
+// Quita los links de video de tecnica de una lista de ejercicios (rutinas bloqueadas).
+function stripExerciseVideos(exercises) {
+  if (!Array.isArray(exercises)) return exercises;
+  return exercises.map((exercise) => {
+    if (!exercise || typeof exercise !== "object") return exercise;
+    const { videoUrl, ...rest } = exercise;
+    return rest;
+  });
+}
+
 // Catalogo publico: carpetas con sus subpacks (sin el detalle de rutinas).
 exports.listPacks = async (req, res) => {
   const packs = await Pack.findAll({
@@ -41,12 +51,15 @@ exports.getSubPack = async (req, res) => {
   }
 
   const data = subPack.toJSON();
-  // Si no lo compro, no mandamos la URL real del video para no filtrarla.
+  // Si no tiene el pack, no mandamos la URL real del video para no filtrarla.
   // Excepcion: la rutina con order === 1 es "Dia 1 gratis" (preview): pasa con su
   // videoUrl real y marcada con isPreview para que el front la muestre distinta.
+  // En las rutinas bloqueadas tampoco exponemos los links de tecnica de los ejercicios.
   if (!owned) {
     data.routines = data.routines.map((r) =>
-      r.order === 1 ? { ...r, isPreview: true } : { ...r, videoUrl: null }
+      r.order === 1
+        ? { ...r, isPreview: true }
+        : { ...r, videoUrl: null, exercises: stripExerciseVideos(r.exercises) }
     );
   }
   res.json({ subPack: data, owned });

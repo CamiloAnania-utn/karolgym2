@@ -3,6 +3,7 @@ const express = require("express");
 const cors = require("cors");
 const { sequelize } = require("./models");
 const { securityHeaders, createRateLimiter } = require("./middleware/security");
+const { requireAuth } = require("./middleware/auth");
 
 const authRoutes = require("./routes/authRoutes");
 const packsRoutes = require("./routes/packsRoutes");
@@ -18,7 +19,12 @@ const app = express();
 
 app.disable("x-powered-by");
 app.use(securityHeaders);
-app.use(cors({ origin: process.env.CLIENT_URL || "*" }));
+// CLIENT_URL admite uno o varios origins separados por coma (ej: produccion + previews).
+const allowedOrigins = (process.env.CLIENT_URL || "")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+app.use(cors({ origin: allowedOrigins.length ? allowedOrigins : "*" }));
 app.use(express.json({ limit: "5mb" }));
 
 // Limites livianos en memoria para frenar abuso basico (login/registro y API general).
@@ -27,7 +33,22 @@ const authLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 200, mess
 
 app.get("/api/health", (req, res) => res.json({ ok: true, app: "KAROLGYM API" }));
 
+// App cerrada detras del login: toda la API requiere sesion salvo estas rutas publicas.
+const PUBLIC_API_PATHS = new Set([
+  "/api/health",
+  "/api/auth/login",
+  "/api/auth/register",
+  "/api/auth/setup-status",
+  "/api/auth/setup-admin",
+]);
+
 app.use("/api", apiLimiter);
+app.use("/api", (req, res, next) => {
+  if (req.method === "OPTIONS") return next();
+  const path = req.originalUrl.split("?")[0].replace(/\/+$/, "");
+  if (PUBLIC_API_PATHS.has(path)) return next();
+  return requireAuth(req, res, next);
+});
 app.use("/api/auth", authLimiter, authRoutes);
 app.use("/api/packs", packsRoutes);
 app.use("/api/contenido-gratis", freeContentRoutes);

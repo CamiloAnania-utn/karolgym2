@@ -4,6 +4,7 @@ import { useAuth } from "../context/AuthContext";
 import Icon from "./Icon";
 import VideoPlayer from "./VideoPlayer";
 import WeightIllustration from "./WeightIllustration";
+import ExerciseVideoModal from "./ExerciseVideoModal";
 import { getPackImage } from "../utils/images";
 
 const DEFAULT_SETS = 4;
@@ -21,7 +22,7 @@ function emptySet(previous = null) {
   };
 }
 
-function newExercise(name, previousLogs = [], restSeconds = DEFAULT_REST, setCount = null) {
+function newExercise(name, previousLogs = [], restSeconds = DEFAULT_REST, setCount = null, videoUrl = null) {
   const ordered = [...previousLogs].sort((a, b) => {
     const dateDifference = new Date(a.performedAt) - new Date(b.performedAt);
     return dateDifference || (Number(a.setNumber) || 0) - (Number(b.setNumber) || 0);
@@ -32,6 +33,7 @@ function newExercise(name, previousLogs = [], restSeconds = DEFAULT_REST, setCou
   return {
     id: uid(),
     name,
+    videoUrl: videoUrl || null,
     note: "",
     showNote: false,
     restSeconds,
@@ -47,13 +49,22 @@ function routineExerciseConfigs(routine) {
     .map((item) => {
       const name = String(item?.name || "").trim();
       const sets = Number(item?.sets);
-      return name && Number.isInteger(sets) && sets >= 1 && sets <= 20 ? { name, sets } : null;
+      const videoUrl = typeof item?.videoUrl === "string" && item.videoUrl.trim() ? item.videoUrl.trim() : null;
+      return name && Number.isInteger(sets) && sets >= 1 && sets <= 20 ? { name, sets, videoUrl } : null;
     })
     .filter(Boolean);
 }
 
 function buildInitialExercises(routine, restSeconds) {
-  return routineExerciseConfigs(routine).map(({ name, sets }) => newExercise(name, [], restSeconds, sets));
+  return routineExerciseConfigs(routine).map(({ name, sets, videoUrl }) => newExercise(name, [], restSeconds, sets, videoUrl));
+}
+
+function buildExerciseVideoMap(routine) {
+  const map = new Map();
+  for (const config of routineExerciseConfigs(routine)) {
+    if (config.videoUrl) map.set(config.name.toLocaleLowerCase("es"), config.videoUrl);
+  }
+  return map;
 }
 
 function groupPreviousLogs(logs) {
@@ -221,6 +232,8 @@ export default function WorkoutSession({ routine, onExit, onFinish }) {
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [summaryDuration, setSummaryDuration] = useState(0);
   const [comment, setComment] = useState("");
+  const [techniqueVideo, setTechniqueVideo] = useState(null);
+  const exerciseVideoMap = useMemo(() => buildExerciseVideoMap(routine), [routine]);
   const audioContextRef = useRef(null);
   const notifiedRestRef = useRef(new Set());
 
@@ -533,10 +546,22 @@ export default function WorkoutSession({ routine, onExit, onFinish }) {
             const restRemaining = exercise.restEndsAt ? Math.max(0, Math.ceil((exercise.restEndsAt - now) / 1000)) : 0;
             const restSeconds = Number(exercise.restSeconds) || restPreference;
             const restOptions = [...new Set([...REST_OPTIONS, restSeconds])].sort((a, b) => a - b);
+            const techniqueUrl = exercise.videoUrl || exerciseVideoMap.get(String(exercise.name || "").trim().toLocaleLowerCase("es")) || null;
             return (
               <section key={exercise.id} className="card animate-card-in overflow-hidden shadow-none" style={{ animationDelay: `${Math.min(exerciseIndex, 8) * 55}ms` }}>
                 <div className="flex items-center justify-between gap-3 border-b border-ink-line p-4">
-                  <p className="font-subtitle text-sm font-bold text-coral sm:text-base">{exercise.name}</p>
+                  <div className="flex min-w-0 flex-wrap items-center gap-2">
+                    <p className="font-subtitle text-sm font-bold text-coral sm:text-base">{exercise.name}</p>
+                    {techniqueUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setTechniqueVideo({ title: exercise.name, videoUrl: techniqueUrl })}
+                        className="rounded-full bg-coral/10 px-2.5 py-1 text-[11px] font-bold text-coral transition-colors hover:bg-coral/20"
+                      >
+                        Ver técnica
+                      </button>
+                    )}
+                  </div>
                   <button onClick={() => removeExercise(exercise.id)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-cream-muted hover:bg-coral/10 hover:text-coral" aria-label={`Quitar ${exercise.name}`}>×</button>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 px-3 pt-3">
@@ -661,6 +686,14 @@ export default function WorkoutSession({ routine, onExit, onFinish }) {
             </div>
           </div>
         </div>
+      )}
+
+      {techniqueVideo && (
+        <ExerciseVideoModal
+          title={techniqueVideo.title}
+          videoUrl={techniqueVideo.videoUrl}
+          onClose={() => setTechniqueVideo(null)}
+        />
       )}
     </div>
   );

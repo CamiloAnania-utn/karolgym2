@@ -50,7 +50,7 @@ export default function PackDetailPage() {
           ))}
           {pack.subPacks.length === 0 && <div className="card p-6 text-sm text-cream-muted">Todavía no hay versiones publicadas de este pack.</div>}
         </div>
-        <p className="mt-5 text-center text-xs leading-relaxed text-cream-muted">El precio corresponde a cada versión. Podés ver las rutinas antes de decidir.</p>
+        <p className="mt-5 text-center text-xs leading-relaxed text-cream-muted">El precio de referencia corresponde a cada versión. Podés ver las rutinas antes de decidir.</p>
       </section>
     </div>
   );

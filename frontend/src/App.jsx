@@ -1,11 +1,14 @@
-import { Routes, Route } from "react-router-dom";
+import { Navigate, Routes, Route } from "react-router-dom";
 
 import PublicLayout from "./layouts/PublicLayout";
 import AccountLayout from "./layouts/AccountLayout";
 import AdminLayout from "./layouts/AdminLayout";
 import { ProtectedRoute, AdminRoute } from "./components/ProtectedRoute";
+import { useAuth } from "./context/AuthContext";
+import PageLoader from "./components/PageLoader";
 
-import HomePage from "./pages/HomePage";
+import LoginPage from "./pages/LoginPage";
+import SetupAdminPage from "./pages/SetupAdminPage";
 import FreeContentListPage from "./pages/FreeContentListPage";
 import FreeContentDetailPage from "./pages/FreeContentDetailPage";
 import PacksCatalogPage from "./pages/PacksCatalogPage";
@@ -13,8 +16,6 @@ import PackDetailPage from "./pages/PackDetailPage";
 import SubPackDetailPage from "./pages/SubPackDetailPage";
 import RoutineDetailPage from "./pages/RoutineDetailPage";
 import CheckoutPage from "./pages/CheckoutPage";
-import LoginPage from "./pages/LoginPage";
-import RegisterPage from "./pages/RegisterPage";
 import PersonalizedPage from "./pages/PersonalizedPage";
 
 import ProfilePage from "./pages/account/ProfilePage";
@@ -36,34 +37,36 @@ import AdminPersonalizedPage from "./pages/admin/AdminPersonalizedPage";
 
 import NotFoundPage from "./pages/NotFoundPage";
 
+// MVP cerrado: sin sesion todo redirige al login; con sesion, cada rol va a su espacio.
+function RootRedirect() {
+  const { user, loading } = useAuth();
+  if (loading) return <div className="section"><PageLoader /></div>;
+  if (!user) return <Navigate to="/ingresar" replace />;
+  return <Navigate to={user.role === "admin" ? "/admin" : "/cuenta"} replace />;
+}
+
 export default function App() {
   return (
     <Routes>
-      {/* Publico */}
-      <Route element={<PublicLayout />}>
-        <Route path="/" element={<HomePage />} />
+      {/* Unicas pantallas publicas: login y alta inicial de la administradora */}
+      <Route path="/ingresar" element={<LoginPage />} />
+      <Route path="/setup-admin" element={<SetupAdminPage />} />
+      <Route path="/crear-cuenta" element={<Navigate to="/ingresar" replace />} />
+      <Route path="/" element={<RootRedirect />} />
+
+      {/* App de clientas: todo requiere sesion, con navbar/footer publicos */}
+      <Route element={<ProtectedRoute><PublicLayout /></ProtectedRoute>}>
         <Route path="/gratis" element={<FreeContentListPage />} />
         <Route path="/gratis/:id" element={<FreeContentDetailPage />} />
         <Route path="/packs" element={<PacksCatalogPage />} />
         <Route path="/packs/:slug" element={<PackDetailPage />} />
         <Route path="/sub-packs/:id" element={<SubPackDetailPage />} />
         <Route path="/personalizados" element={<PersonalizedPage />} />
-        <Route path="/ingresar" element={<LoginPage />} />
-        <Route path="/crear-cuenta" element={<RegisterPage />} />
+        <Route path="/rutinas/:id" element={<RoutineDetailPage />} />
+        <Route path="/checkout/:subPackId" element={<CheckoutPage />} />
 
-        {/* Requieren sesion pero conservan navbar/footer publicos */}
-        <Route path="/rutinas/:id" element={<ProtectedRoute><RoutineDetailPage /></ProtectedRoute>} />
-        <Route path="/checkout/:subPackId" element={<ProtectedRoute><CheckoutPage /></ProtectedRoute>} />
-
-        {/* Cuenta de usuario */}
-        <Route
-          path="/cuenta"
-          element={
-            <ProtectedRoute>
-              <AccountLayout />
-            </ProtectedRoute>
-          }
-        >
+        {/* Cuenta de usuaria */}
+        <Route path="/cuenta" element={<AccountLayout />}>
           <Route index element={<ProfilePage />} />
           <Route path="packs" element={<MyPacksPage />} />
           <Route path="compras" element={<MyPurchasesPage />} />
@@ -77,7 +80,7 @@ export default function App() {
         <Route path="*" element={<NotFoundPage />} />
       </Route>
 
-      {/* Panel admin */}
+      {/* Panel admin (solo rol admin) */}
       <Route
         path="/admin"
         element={

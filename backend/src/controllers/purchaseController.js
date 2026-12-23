@@ -1,8 +1,12 @@
 const { sequelize, Purchase, SubPack, Pack, Coupon } = require("../models");
 const { calculatePrice } = require("../services/pricingService");
+const flags = require("../config/flags");
+
+const PAYMENTS_OFF_MESSAGE = "Los pagos están desactivados por ahora. Habla con Karol que te asignará tu pack de entrenamiento.";
 
 // Flujo: elegir pack -> elegir version -> ver precio -> elegir metodo de pago -> confirmar.
 exports.createPurchase = async (req, res) => {
+  if (!flags.paymentsEnabled) return res.status(403).json({ error: PAYMENTS_OFF_MESSAGE });
   const { subPackId, paymentMethod, couponCode } = req.body;
   if (!subPackId || !["mercado_pago", "transferencia"].includes(paymentMethod)) {
     return res.status(400).json({ error: "Datos de compra incompletos" });
@@ -55,6 +59,7 @@ exports.createPurchase = async (req, res) => {
 // Precarga del precio final (con cupon opcional) SIN crear ninguna compra.
 // El checkout la usa para mostrar el precio antes de elegir metodo de pago.
 exports.previewPrice = async (req, res) => {
+  if (!flags.paymentsEnabled) return res.status(403).json({ error: PAYMENTS_OFF_MESSAGE });
   const { subPackId, couponCode } = req.body;
   if (!subPackId) return res.status(400).json({ error: "Falta subPackId" });
   const subPack = await SubPack.findByPk(subPackId);

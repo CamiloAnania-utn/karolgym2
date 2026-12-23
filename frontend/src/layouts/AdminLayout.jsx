@@ -1,16 +1,19 @@
 import { NavLink, Outlet, Link, useLocation } from "react-router-dom";
 import Icon from "../components/Icon";
 import Logo from "../components/Logo";
+import { PAYMENTS_ENABLED } from "../config/flags";
 
 const LINKS = [
   { to: "/admin", label: "Estadísticas", icon: "chart", end: true },
   { to: "/admin/packs", label: "Packs de entrenamiento", icon: "pack" },
   { to: "/admin/contenido-gratis", label: "Contenido gratis", icon: "video" },
-  { to: "/admin/compras", label: "Compras", icon: "bag" },
-  { to: "/admin/cupones", label: "Cupones", icon: "coupon" },
+  { to: "/admin/compras", label: "Compras", icon: "bag", paymentsOnly: true },
+  { to: "/admin/cupones", label: "Cupones", icon: "coupon", paymentsOnly: true },
   { to: "/admin/usuarios", label: "Usuarios / alumnos", icon: "users" },
   { to: "/admin/personalizados", label: "Personalizados", icon: "clipboard" },
 ];
+
+const VISIBLE_LINKS = LINKS.filter((link) => PAYMENTS_ENABLED || !link.paymentsOnly);
 
 export default function AdminLayout() {
   const location = useLocation();
@@ -44,7 +47,7 @@ export default function AdminLayout() {
           aria-label="Navegación de administración"
           className="no-scrollbar flex snap-x gap-2 overflow-x-auto px-4 py-3 lg:flex-1 lg:snap-none lg:flex-col lg:gap-1.5 lg:overflow-x-visible lg:overflow-y-auto lg:px-4 lg:py-5"
         >
-          {LINKS.map((link) => (
+          {VISIBLE_LINKS.map((link) => (
             <NavLink
               key={link.to}
               to={link.to}

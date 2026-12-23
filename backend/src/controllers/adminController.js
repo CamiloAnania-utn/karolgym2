@@ -1,9 +1,11 @@
 const { Op } = require("sequelize");
 const slugify = require("slugify");
+const bcrypt = require("bcryptjs");
 const {
   sequelize, Pack, SubPack, Routine, FreeContent, Purchase, UserPack, User,
-  PersonalizedRequest, CompletedWorkout, Favorite, Coupon,
+  PersonalizedRequest, CompletedWorkout, Favorite, Coupon, NotificationSetting,
 } = require("../models");
+const { normalizeYouTubeUrl } = require("../utils/youtube");
 
 const LEVELS = ["inicial", "intermedio", "avanzado"];
 const REQUEST_STATUSES = ["pendiente", "aprobado", "rechazado", "activo"];
@@ -28,7 +30,8 @@ function parseBoolean(value) {
   return typeof value === "boolean" ? value : null;
 }
 
-// Ejercicios planificados de una rutina: [{ name, sets }]. Se guardan como JSONB.
+// Ejercicios planificados de una rutina: [{ name, sets, videoUrl? }]. Se guardan como JSONB.
+// videoUrl es opcional: link de YouTube (normalmente un Short) con la tecnica del ejercicio.
 const MAX_ROUTINE_EXERCISES = 40;
 const MAX_ROUTINE_SETS = 20;
 
@@ -46,7 +49,15 @@ function parseRoutineExercises(value) {
     if (!Number.isInteger(sets) || sets < 1 || sets > MAX_ROUTINE_SETS) {
       throw withStatus(`El ejercicio "${name}" debe tener entre 1 y ${MAX_ROUTINE_SETS} series`, 400);
     }
-    return { name, sets };
+    const rawVideo = item?.videoUrl === undefined || item?.videoUrl === null ? "" : String(item.videoUrl).trim();
+    let videoUrl = null;
+    if (rawVideo) {
+      videoUrl = normalizeYouTubeUrl(rawVideo);
+      if (!videoUrl) {
+        throw withStatus(`El video de "${name}" no es un link válido de YouTube`, 400);
+      }
+    }
+    return videoUrl ? { name, sets, videoUrl } : { name, sets };
   });
 }
 
@@ -510,6 +521,39 @@ exports.rejectPurchase = async (req, res) => {
 };
 
 // ---- Usuarios / alumnos ----
+// Karol crea la cuenta de una clienta con contraseña temporal desde el panel.
+exports.createUser = async (req, res) => {
+  const { name, email, password, phone } = req.body || {};
+  const cleanName = String(name || "").trim();
+  const cleanEmail = String(email || "").trim().toLowerCase();
+  const cleanPhone = String(phone || "").trim();
+  if (!cleanName || cleanName.length > 120) return badRequest(res, "Ingresá un nombre válido");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) || cleanEmail.length > 160) {
+    return badRequest(res, "Ingresá un email válido");
+  }
+  if (typeof password !== "string" || password.length < 6 || password.length > 100) {
+    return badRequest(res, "La contraseña debe tener entre 6 y 100 caracteres");
+  }
+  if (cleanPhone.length > 40) return badRequest(res, "El teléfono es demasiado largo");
+
+  const existing = await User.findOne({ where: { email: cleanEmail } });
+  if (existing) return badRequest(res, "Ese email ya tiene una cuenta", 409);
+
+  const passwordHash = await bcrypt.hash(password, 10);
+  const user = await User.create({
+    name: cleanName,
+    email: cleanEmail,
+    passwordHash,
+    role: "user",
+    phone: cleanPhone || null,
+  });
+  await NotificationSetting.create({ userId: user.id });
+
+  res.status(201).json({
+    user: { id: user.id, name: user.name, email: user.email, role: user.role, phone: user.phone, createdAt: user.createdAt },
+  });
+};
+
 exports.listUsers = async (req, res) => {
   const users = await User.findAll({
     attributes: ["id", "name", "email", "role", "phone", "createdAt"],

@@ -7,6 +7,7 @@ const wrap = require("../middleware/asyncHandler");
 router.use(requireAuth);
 router.get("/perfil", wrap(ctrl.getProfile));
 router.put("/perfil", wrap(ctrl.updateProfile));
+router.put("/password", wrap(ctrl.changePassword));
 router.put("/notificaciones", wrap(ctrl.updateNotificationSettings));
 router.get("/packs-activos", wrap(ctrl.myActivePacks));
 router.get("/favoritos", wrap(ctrl.myFavorites));

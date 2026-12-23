@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import api from "../api/client";
 import VideoPlayer from "../components/VideoPlayer";
 import WorkoutSession from "../components/WorkoutSession";
+import ExerciseVideoModal from "../components/ExerciseVideoModal";
 import { useAuth } from "../context/AuthContext";
 import Icon from "../components/Icon";
 import PageLoader from "../components/PageLoader";
@@ -24,6 +25,7 @@ export default function RoutineDetailPage() {
   const [completed, setCompleted] = useState(false);
   const [completing, setCompleting] = useState(false);
   const [hasDraft, setHasDraft] = useState(false);
+  const [techniqueVideo, setTechniqueVideo] = useState(null);
 
   useEffect(() => {
     api.get(`/packs/routines/${id}`)
@@ -117,7 +119,18 @@ export default function RoutineDetailPage() {
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-coral/10 text-xs font-bold text-coral">{index + 1}</span>
                   <p className="truncate text-sm font-semibold">{exercise.name}</p>
                 </div>
-                <span className="badge shrink-0 border-ink-line bg-ink-surface text-cream-muted">{exercise.sets} series</span>
+                <div className="flex shrink-0 items-center gap-2">
+                  {exercise.videoUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setTechniqueVideo({ title: exercise.name, videoUrl: exercise.videoUrl })}
+                      className="rounded-full bg-coral/10 px-2.5 py-1.5 text-[11px] font-bold text-coral transition-colors hover:bg-coral/20"
+                    >
+                      Ver técnica
+                    </button>
+                  )}
+                  <span className="badge shrink-0 border-ink-line bg-ink-surface text-cream-muted">{exercise.sets} series</span>
+                </div>
               </div>
             ))}
           </div>
@@ -158,6 +171,14 @@ export default function RoutineDetailPage() {
           </>
         )}
       </div>
+
+      {techniqueVideo && (
+        <ExerciseVideoModal
+          title={techniqueVideo.title}
+          videoUrl={techniqueVideo.videoUrl}
+          onClose={() => setTechniqueVideo(null)}
+        />
+      )}
     </div>
   );
 }

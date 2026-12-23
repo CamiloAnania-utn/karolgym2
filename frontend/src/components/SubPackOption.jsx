@@ -23,7 +23,8 @@ export default function SubPackOption({ subPack, pack, index = 0 }) {
           <Icon name="user" size={13} /> {LEVELS[subPack.level] || subPack.level}
         </p>
         <p className="mt-1 text-xs font-semibold text-cream/65">{subPack.daysPerWeek} días por semana</p>
-        <div className="mt-2 text-base"><PriceTag amount={subPack.price} /></div>
+        <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-wide text-cream-muted">Precio de referencia</p>
+        <div className="text-base"><PriceTag amount={subPack.price} /></div>
       </div>
       <span className="mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-coral/10 text-coral transition-transform group-hover:translate-x-0.5">
         <Icon name="chevron-right" size={18} />
