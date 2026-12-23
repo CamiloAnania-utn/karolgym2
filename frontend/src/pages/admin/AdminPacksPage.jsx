@@ -9,7 +9,6 @@ import {
   LEVEL_OPTIONS,
   OBJECTIVE_OPTIONS,
   RECOMMENDED_EXERCISES,
-  ROUTINE_TEMPLATES,
 } from "../../utils/exerciseCatalog";
 
 function normalizeText(value) {
@@ -624,7 +623,6 @@ function RoutineForm({ initial, nextOrder, onSave, onCancel }) {
     customName: "",
     customSets: 3,
     showAdvanced: false,
-    templateId: null,
   });
   const { saving, error, handleSubmit } = useFormSubmit(onSave, () => {
     const payload = {
@@ -649,24 +647,6 @@ function RoutineForm({ initial, nextOrder, onSave, onCancel }) {
     return payload;
   });
 
-  function applyTemplate(template) {
-    setCustomError("");
-    setForm((current) => ({
-      ...current,
-      templateId: template.id,
-      exercises: template.exercises.map((exercise) => ({ ...exercise })),
-      ...(template.meta
-        ? {
-            objective: template.meta.objective,
-            categories: [...template.meta.categories],
-            equipment: template.meta.equipment,
-            durationMinutes: String(template.meta.durationMinutes),
-            level: template.meta.level,
-          }
-        : {}),
-    }));
-  }
-
   function toggleRecommended(exercise) {
     setCustomError("");
     setForm((current) => {
@@ -675,13 +655,11 @@ function RoutineForm({ initial, nextOrder, onSave, onCancel }) {
       if (alreadyAdded) {
         return {
           ...current,
-          templateId: null,
           exercises: current.exercises.filter((item) => normalizeText(item.name) !== key),
         };
       }
       return {
         ...current,
-        templateId: null,
         exercises: [...current.exercises, { name: exercise.name, sets: exercise.sets }],
       };
     });
@@ -690,7 +668,6 @@ function RoutineForm({ initial, nextOrder, onSave, onCancel }) {
   function changeSets(index, delta) {
     setForm((current) => ({
       ...current,
-      templateId: null,
       exercises: current.exercises.map((exercise, position) => (
         position === index
           ? { ...exercise, sets: Math.min(20, Math.max(1, Number(exercise.sets) + delta)) }
@@ -702,7 +679,6 @@ function RoutineForm({ initial, nextOrder, onSave, onCancel }) {
   function updateExerciseVideo(index, value) {
     setForm((current) => ({
       ...current,
-      templateId: null,
       exercises: current.exercises.map((exercise, position) => (
         position === index ? { ...exercise, videoUrl: value } : exercise
       )),
@@ -712,7 +688,6 @@ function RoutineForm({ initial, nextOrder, onSave, onCancel }) {
   function removeExercise(index) {
     setForm((current) => ({
       ...current,
-      templateId: null,
       exercises: current.exercises.filter((_, position) => position !== index),
     }));
   }
@@ -737,7 +712,6 @@ function RoutineForm({ initial, nextOrder, onSave, onCancel }) {
     setCustomError("");
     setForm((current) => ({
       ...current,
-      templateId: null,
       customName: "",
       exercises: [...current.exercises, { name, sets }],
     }));
@@ -762,17 +736,60 @@ function RoutineForm({ initial, nextOrder, onSave, onCancel }) {
 
   const totalSets = form.exercises.reduce((total, exercise) => total + (Number(exercise.sets) || 0), 0);
   const selectedNames = new Set(form.exercises.map((exercise) => normalizeText(exercise.name)));
-  const visibleRecommended = RECOMMENDED_EXERCISES.filter(
-    (exercise) => form.exerciseCategory === "Todos" || exercise.category === form.exerciseCategory
-  );
+  const visibleRecommended = RECOMMENDED_EXERCISES
+    .filter((exercise) => form.exerciseCategory === "Todos" || exercise.category === form.exerciseCategory)
+    .slice()
+    .sort((a, b) => {
+      const categoryDiff = EXERCISE_CATEGORIES.indexOf(a.category) - EXERCISE_CATEGORIES.indexOf(b.category);
+      if (categoryDiff !== 0) return categoryDiff;
+      return a.name.localeCompare(b.name, "es", { sensitivity: "base" });
+    });
+  const recommendedGroups = form.exerciseCategory === "Todos"
+    ? EXERCISE_CATEGORIES.map((category) => ({
+        category,
+        exercises: visibleRecommended.filter((exercise) => exercise.category === category),
+      })).filter((group) => group.exercises.length > 0)
+    : [{ category: form.exerciseCategory, exercises: visibleRecommended }];
   const categoryOptions = [...new Set([...CATEGORY_OPTIONS, ...form.categories])];
+
+  function renderRecommendedExercise(exercise) {
+    const active = selectedNames.has(normalizeText(exercise.name));
+    return (
+      <button
+        key={exercise.name}
+        type="button"
+        aria-pressed={active}
+        title={`${exercise.name}: ${exercise.sets} ${exercise.sets === 1 ? "serie sugerida" : "series sugeridas"}`}
+        onClick={() => toggleRecommended(exercise)}
+        className={`flex min-h-11 items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-xs font-semibold transition-all duration-200 active:scale-[0.98] ${
+          active
+            ? "border-coral bg-coral/10 text-coral"
+            : "border-ink-line bg-ink-surface text-cream hover:border-coral/40 hover:bg-coral/5"
+        }`}
+      >
+        <span className="flex min-w-0 items-center gap-2">
+          <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full transition-colors ${
+            active ? "bg-coral text-white" : "bg-ink-raised text-cream-muted"
+          }`}>
+            <Icon name={active ? "check" : "plus"} size={11} />
+          </span>
+          <span className="truncate">{exercise.name}</span>
+        </span>
+        <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+          active ? "bg-coral text-white" : "bg-ink-raised text-cream-muted"
+        }`}>
+          {exercise.sets}
+        </span>
+      </button>
+    );
+  }
 
   return (
     <form onSubmit={handleSubmit} className="animate-slide-up space-y-4 rounded-2xl border border-ink-line bg-ink p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="font-display text-lg font-extrabold">{isNew ? `Nueva rutina · ${form.title || suggestedTitle}` : `Editar ${initial.title}`}</p>
-          <p className="mt-0.5 text-xs text-cream-muted">Elegí una plantilla o armá la lista tocando ejercicios recomendados.</p>
+          <p className="mt-0.5 text-xs text-cream-muted">Armá la lista con los ejercicios recomendados o creá uno personalizado.</p>
         </div>
         <label className="w-full sm:w-52">
           <span className="label !mb-1 text-xs">Título del día</span>
@@ -790,37 +807,6 @@ function RoutineForm({ initial, nextOrder, onSave, onCancel }) {
       </div>
 
       <section className="rounded-2xl border border-ink-line bg-ink-raised/60 p-3">
-        <div className="flex items-center gap-2">
-          <span className="icon-chip"><Icon name="sparkles" size={16} /></span>
-          <div>
-            <p className="text-xs font-extrabold uppercase tracking-wide text-coral">Plantillas rápidas</p>
-            <p className="text-[10px] text-cream-muted">Un toque completa ejercicios, objetivo, nivel y materiales. Después podés ajustar todo.</p>
-          </div>
-        </div>
-        <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {ROUTINE_TEMPLATES.map((template) => {
-            const active = form.templateId === template.id;
-            return (
-              <button
-                key={template.id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => applyTemplate(template)}
-                className={`rounded-2xl border px-3 py-2 text-left transition-all duration-200 active:scale-[0.98] ${
-                  active
-                    ? "border-coral bg-coral/10"
-                    : "border-ink-line bg-ink-surface hover:border-coral/40 hover:bg-coral/5"
-                }`}
-              >
-                <p className={`text-xs font-bold ${active ? "text-coral" : "text-cream"}`}>{template.label}</p>
-                <p className="mt-0.5 text-[10px] text-cream-muted">{template.description} · {template.exercises.length} ejercicios</p>
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      <section className="rounded-2xl border border-ink-line bg-ink-raised/60 p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <p className="text-xs font-extrabold uppercase tracking-wide text-coral">Ejercicios y series</p>
@@ -833,7 +819,7 @@ function RoutineForm({ initial, nextOrder, onSave, onCancel }) {
 
         {form.exercises.length === 0 ? (
           <p className="mt-3 rounded-xl bg-ink-surface px-3 py-2 text-xs text-cream-muted">
-            Todavía no hay ejercicios. Tocá una plantilla o elegí ejercicios recomendados abajo.
+            Todavía no hay ejercicios. Elegí ejercicios recomendados abajo o creá uno personalizado.
           </p>
         ) : (
           <ol className="mt-3 space-y-2">
@@ -905,14 +891,14 @@ function RoutineForm({ initial, nextOrder, onSave, onCancel }) {
             <p className="text-xs font-bold text-cream/80">Ejercicios recomendados</p>
             <p className="text-[10px] text-cream-muted">Tocá para agregar o quitar. El número indica las series sugeridas.</p>
           </div>
-          <div className="mt-2 flex flex-wrap gap-1.5">
+          <div className="-mx-1 mt-2 flex gap-1.5 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
             {["Todos", ...EXERCISE_CATEGORIES].map((category) => (
               <button
                 key={category}
                 type="button"
                 aria-pressed={form.exerciseCategory === category}
                 onClick={() => setForm((current) => ({ ...current, exerciseCategory: category }))}
-                className={`rounded-full px-3 py-1 text-[11px] font-bold transition-all duration-200 ${
+                className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-[11px] font-bold transition-all duration-200 active:scale-95 ${
                   form.exerciseCategory === category
                     ? "bg-coral text-white"
                     : "border border-ink-line bg-ink-surface text-cream-muted hover:border-coral/40 hover:text-coral"
@@ -922,31 +908,20 @@ function RoutineForm({ initial, nextOrder, onSave, onCancel }) {
               </button>
             ))}
           </div>
-          <div className="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-            {visibleRecommended.map((exercise) => {
-              const active = selectedNames.has(normalizeText(exercise.name));
-              return (
-                <button
-                  key={exercise.name}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => toggleRecommended(exercise)}
-                  className={`flex items-center justify-between gap-2 rounded-2xl border px-3 py-2 text-left text-xs font-semibold transition-all duration-200 active:scale-[0.98] ${
-                    active
-                      ? "border-coral bg-coral/10 text-coral"
-                      : "border-ink-line bg-ink-surface text-cream hover:border-coral/40 hover:bg-coral/5"
-                  }`}
-                >
-                  <span className="min-w-0 truncate">{exercise.name}</span>
-                  <span className={`flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                    active ? "bg-coral text-white" : "bg-ink-raised text-cream-muted"
-                  }`}>
-                    {active && <Icon name="check" size={11} />}
-                    {exercise.sets}
-                  </span>
-                </button>
-              );
-            })}
+          <div className="mt-3 space-y-3">
+            {recommendedGroups.map((group) => (
+              <div key={group.category}>
+                {form.exerciseCategory === "Todos" && (
+                  <p className="mb-1.5 flex items-center gap-2 text-[10px] font-bold uppercase tracking-wide text-cream-muted">
+                    {group.category}
+                    <span className="h-px flex-1 bg-ink-line" />
+                  </p>
+                )}
+                <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                  {group.exercises.map(renderRecommendedExercise)}
+                </div>
+              </div>
+            ))}
           </div>
         </div>
 

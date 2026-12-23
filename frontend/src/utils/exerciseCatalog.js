@@ -25,69 +25,6 @@ export const RECOMMENDED_EXERCISES = [
 
 export const EXERCISE_CATEGORIES = ["Fuerza", "Core", "Cardio", "Movilidad"];
 
-export const ROUTINE_TEMPLATES = [
-  {
-    id: "full_body",
-    label: "Full Body",
-    description: "Cuerpo completo",
-    meta: { objective: "Full Body", categories: ["Full Body", "Fuerza"], equipment: "Mancuernas + colchoneta", durationMinutes: 45, level: "Inicial" },
-    exercises: [
-      { name: "Sentadilla", sets: 4 },
-      { name: "Press de banca", sets: 3 },
-      { name: "Remo con mancuerna", sets: 3 },
-      { name: "Plancha", sets: 3 },
-    ],
-  },
-  {
-    id: "tren_inferior",
-    label: "Tren inferior",
-    description: "Piernas y glúteos",
-    meta: { objective: "Glúteos", categories: ["Full Body", "Fuerza"], equipment: "Mancuernas", durationMinutes: 45, level: "Inicial" },
-    exercises: [
-      { name: "Sentadilla", sets: 4 },
-      { name: "Peso muerto", sets: 4 },
-      { name: "Zancadas", sets: 3 },
-      { name: "Hip thrust", sets: 3 },
-    ],
-  },
-  {
-    id: "tren_superior",
-    label: "Tren superior",
-    description: "Espalda, pecho y brazos",
-    meta: { objective: "Fuerza", categories: ["Full Body", "Fuerza"], equipment: "Mancuernas + barra", durationMinutes: 45, level: "Intermedio" },
-    exercises: [
-      { name: "Press de banca", sets: 4 },
-      { name: "Press militar", sets: 3 },
-      { name: "Remo con mancuerna", sets: 3 },
-      { name: "Dominadas", sets: 3 },
-    ],
-  },
-  {
-    id: "core_cardio",
-    label: "Core + Cardio",
-    description: "Rutina corta y dinámica",
-    meta: { objective: "Core", categories: ["Core", "Cardio"], equipment: "Colchoneta", durationMinutes: 30, level: "Inicial" },
-    exercises: [
-      { name: "Plancha", sets: 3 },
-      { name: "Abdominales", sets: 3 },
-      { name: "Mountain climbers", sets: 3 },
-      { name: "Burpees", sets: 3 },
-    ],
-  },
-  {
-    id: "running",
-    label: "Running",
-    description: "Cardio y movilidad",
-    meta: { objective: "Resistencia", categories: ["Running", "Cardio"], equipment: "Zapatillas", durationMinutes: 30, level: "Inicial" },
-    exercises: [
-      { name: "Jumping jacks", sets: 2 },
-      { name: "Trote continuo", sets: 1 },
-      { name: "Caminata rápida", sets: 1 },
-      { name: "Movilidad y estiramiento", sets: 1 },
-    ],
-  },
-];
-
 export const DURATION_OPTIONS = [20, 30, 45, 60];
 export const LEVEL_OPTIONS = ["Inicial", "Intermedio", "Avanzado"];
 export const OBJECTIVE_OPTIONS = ["Full Body", "Fuerza", "Glúteos", "Core", "Cardio", "Resistencia", "Movilidad"];

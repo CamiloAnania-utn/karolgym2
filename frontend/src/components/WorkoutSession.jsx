@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import api from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import Icon from "./Icon";
@@ -205,6 +205,66 @@ function buildVolumeAnalogy(volumeKg) {
   };
 }
 
+function ConfirmDialog({ title, description, details = [], confirmLabel, cancelLabel = "Cancelar", onConfirm, onCancel }) {
+  const cancelRef = useRef(null);
+  useEffect(() => {
+    cancelRef.current?.focus();
+    function handleKeyDown(event) {
+      if (event.key === "Escape") onCancel();
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onCancel]);
+
+  return (
+    <div
+      className="fixed inset-0 z-[95] flex items-end justify-center bg-ink/80 p-3 backdrop-blur-sm animate-fade-in sm:items-center sm:p-6"
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="workout-confirm-title"
+      aria-describedby="workout-confirm-description"
+      onClick={onCancel}
+    >
+      <div
+        className="w-full max-w-md rounded-[26px] border border-ink-line bg-ink-surface p-5 text-cream shadow-float animate-slide-up sm:p-6"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="flex items-start gap-3">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-coral/15 text-coral">
+            <Icon name="trash" size={20} />
+          </span>
+          <div className="min-w-0">
+            <h2 id="workout-confirm-title" className="font-display text-xl font-extrabold">{title}</h2>
+            <p id="workout-confirm-description" className="mt-1.5 text-sm leading-relaxed text-cream-muted">{description}</p>
+          </div>
+        </div>
+        {details.length > 0 && (
+          <ul className="mt-4 space-y-1.5 rounded-2xl border border-ink-line bg-ink p-3 text-xs text-cream/85">
+            {details.map((detail) => (
+              <li key={detail} className="flex items-center gap-2">
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-coral" />
+                {detail}
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <button ref={cancelRef} type="button" onClick={onCancel} className="btn-secondary !min-h-11 w-full !px-4 !py-2 text-sm sm:w-auto">
+            {cancelLabel}
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-coral px-5 py-2 text-sm font-bold text-ink shadow-sm transition-all hover:bg-coral-dim active:scale-[0.98] sm:w-auto"
+          >
+            <Icon name="trash" size={15} /> {confirmLabel}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function WorkoutSession({ routine, onExit, onFinish }) {
   const { user } = useAuth();
   const storageKey = `karolgym_workout_${user.id}_${routine.id}`;
@@ -233,6 +293,8 @@ export default function WorkoutSession({ routine, onExit, onFinish }) {
   const [summaryDuration, setSummaryDuration] = useState(0);
   const [comment, setComment] = useState("");
   const [techniqueVideo, setTechniqueVideo] = useState(null);
+  const [confirmDialog, setConfirmDialog] = useState(null);
+  const closeConfirmDialog = useCallback(() => setConfirmDialog(null), []);
   const exerciseVideoMap = useMemo(() => buildExerciseVideoMap(routine), [routine]);
   const audioContextRef = useRef(null);
   const notifiedRestRef = useRef(new Set());
@@ -408,16 +470,37 @@ export default function WorkoutSession({ routine, onExit, onFinish }) {
     });
   }
 
+  function performRemoveSet(exerciseId, setId) {
+    updateExercise(exerciseId, (current) => ({
+      ...current,
+      sets: current.sets.filter((item) => item.id !== setId),
+    }));
+  }
+
   function removeSet(exerciseId, setId) {
     const exercise = session.exercises.find((item) => item.id === exerciseId);
     const set = exercise?.sets.find((item) => item.id === setId);
     if (!set) return;
     const hasData = set.done || set.kg !== "" || set.reps !== "";
-    if (hasData && !window.confirm("¿Eliminar esta serie?")) return;
-    updateExercise(exerciseId, (current) => ({
-      ...current,
-      sets: current.sets.filter((item) => item.id !== setId),
-    }));
+    if (!hasData) {
+      performRemoveSet(exerciseId, setId);
+      return;
+    }
+    const setNumber = exercise.sets.findIndex((item) => item.id === setId) + 1;
+    setConfirmDialog({
+      title: "¿Eliminar esta serie?",
+      description: `Se borrarán los datos cargados en la serie ${setNumber} de ${exercise.name}. Esta acción no se puede deshacer.`,
+      details: [
+        set.kg !== "" ? `${set.kg} kg` : null,
+        set.reps !== "" ? `${set.reps} reps` : null,
+        set.done ? "Marcada como completada" : null,
+      ].filter(Boolean),
+      confirmLabel: "Eliminar serie",
+      onConfirm: () => {
+        performRemoveSet(exerciseId, setId);
+        setConfirmDialog(null);
+      },
+    });
   }
 
   function changeRest(exerciseId, rawSeconds) {
@@ -443,8 +526,26 @@ export default function WorkoutSession({ routine, onExit, onFinish }) {
   }
 
   function removeExercise(exerciseId) {
-    if (!window.confirm("¿Quitar este ejercicio y sus series del borrador?")) return;
-    setSession((current) => ({ ...current, exercises: current.exercises.filter((exercise) => exercise.id !== exerciseId) }));
+    const exercise = session.exercises.find((item) => item.id === exerciseId);
+    if (!exercise) return;
+    const loadedSets = exercise.sets.filter((set) => set.done || set.kg !== "" || set.reps !== "").length;
+    const setCount = exercise.sets.length;
+    setConfirmDialog({
+      title: "¿Quitar este ejercicio?",
+      description: loadedSets > 0
+        ? `Se quitará "${exercise.name}" junto con sus ${setCount} ${setCount === 1 ? "serie" : "series"} del entreno. Tiene datos cargados que se van a perder.`
+        : `Se quitará "${exercise.name}" y sus ${setCount} ${setCount === 1 ? "serie" : "series"} del borrador del entreno.`,
+      details: [
+        loadedSets > 0 ? `${loadedSets} ${loadedSets === 1 ? "serie con datos cargados" : "series con datos cargados"}` : null,
+        exercise.note?.trim() ? "Tiene una nota escrita" : null,
+        "Esta acción no se puede deshacer",
+      ].filter(Boolean),
+      confirmLabel: "Quitar ejercicio",
+      onConfirm: () => {
+        setSession((current) => ({ ...current, exercises: current.exercises.filter((item) => item.id !== exerciseId) }));
+        setConfirmDialog(null);
+      },
+    });
   }
 
   function toggleRest(exerciseId) {
@@ -512,9 +613,25 @@ export default function WorkoutSession({ routine, onExit, onFinish }) {
   }
 
   function discard() {
-    if (!window.confirm("¿Descartar este entreno? Se eliminarán las series cargadas en el borrador.")) return;
-    localStorage.removeItem(storageKey);
-    onExit(false);
+    const elapsed = formatTimer((Date.now() - session.startedAt) / 1000);
+    setConfirmDialog({
+      title: "¿Descartar este entreno?",
+      description: "Se eliminarán todas las series, notas y pesos cargados en este borrador. No se guardará nada en tu historial y esta acción no se puede deshacer.",
+      details: [
+        completedSets.length > 0
+          ? `${completedSets.length} ${completedSets.length === 1 ? "serie completada" : "series completadas"}`
+          : "Sin series completadas",
+        volume > 0 ? `${volume.toLocaleString("es-AR")} kg de volumen` : null,
+        `Duración: ${elapsed}`,
+      ].filter(Boolean),
+      confirmLabel: "Descartar entreno",
+      cancelLabel: "Seguir entrenando",
+      onConfirm: () => {
+        localStorage.removeItem(storageKey);
+        setConfirmDialog(null);
+        onExit(false);
+      },
+    });
   }
 
   return (
@@ -693,6 +810,18 @@ export default function WorkoutSession({ routine, onExit, onFinish }) {
           title={techniqueVideo.title}
           videoUrl={techniqueVideo.videoUrl}
           onClose={() => setTechniqueVideo(null)}
+        />
+      )}
+
+      {confirmDialog && (
+        <ConfirmDialog
+          title={confirmDialog.title}
+          description={confirmDialog.description}
+          details={confirmDialog.details}
+          confirmLabel={confirmDialog.confirmLabel}
+          cancelLabel={confirmDialog.cancelLabel}
+          onConfirm={confirmDialog.onConfirm}
+          onCancel={closeConfirmDialog}
         />
       )}
     </div>
