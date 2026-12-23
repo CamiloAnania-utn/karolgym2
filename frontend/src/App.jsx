@@ -4,11 +4,10 @@ import PublicLayout from "./layouts/PublicLayout";
 import AccountLayout from "./layouts/AccountLayout";
 import AdminLayout from "./layouts/AdminLayout";
 import { ProtectedRoute, AdminRoute } from "./components/ProtectedRoute";
-import { useAuth } from "./context/AuthContext";
-import PageLoader from "./components/PageLoader";
 
 import LoginPage from "./pages/LoginPage";
 import SetupAdminPage from "./pages/SetupAdminPage";
+import HomePage from "./pages/HomePage";
 import FreeContentListPage from "./pages/FreeContentListPage";
 import FreeContentDetailPage from "./pages/FreeContentDetailPage";
 import PacksCatalogPage from "./pages/PacksCatalogPage";
@@ -37,14 +36,6 @@ import AdminPersonalizedPage from "./pages/admin/AdminPersonalizedPage";
 
 import NotFoundPage from "./pages/NotFoundPage";
 
-// MVP cerrado: sin sesion todo redirige al login; con sesion, cada rol va a su espacio.
-function RootRedirect() {
-  const { user, loading } = useAuth();
-  if (loading) return <div className="section"><PageLoader /></div>;
-  if (!user) return <Navigate to="/ingresar" replace />;
-  return <Navigate to={user.role === "admin" ? "/admin" : "/cuenta"} replace />;
-}
-
 export default function App() {
   return (
     <Routes>
@@ -52,10 +43,10 @@ export default function App() {
       <Route path="/ingresar" element={<LoginPage />} />
       <Route path="/setup-admin" element={<SetupAdminPage />} />
       <Route path="/crear-cuenta" element={<Navigate to="/ingresar" replace />} />
-      <Route path="/" element={<RootRedirect />} />
 
       {/* App de clientas: todo requiere sesion, con navbar/footer publicos */}
       <Route element={<ProtectedRoute><PublicLayout /></ProtectedRoute>}>
+        <Route path="/" element={<HomePage />} />
         <Route path="/gratis" element={<FreeContentListPage />} />
         <Route path="/gratis/:id" element={<FreeContentDetailPage />} />
         <Route path="/packs" element={<PacksCatalogPage />} />
