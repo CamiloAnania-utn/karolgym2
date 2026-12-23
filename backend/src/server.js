@@ -22,7 +22,7 @@ app.use(securityHeaders);
 // CLIENT_URL admite uno o varios origins separados por coma (ej: produccion + previews).
 const allowedOrigins = (process.env.CLIENT_URL || "")
   .split(",")
-  .map((origin) => origin.trim())
+  .map((origin) => origin.trim().replace(/\/+$/, ""))
   .filter(Boolean);
 app.use(cors({ origin: allowedOrigins.length ? allowedOrigins : "*" }));
 app.use(express.json({ limit: "5mb" }));
