@@ -90,10 +90,12 @@ Correr `npm run migrate` desde `backend/` las aplica en orden:
 | `20261218050000-add-summary-fields-to-completed-workouts.js` | Agrega `completed_workouts.durationSeconds` y `completed_workouts.comment` para el resumen del entreno. |
 | `20261218060000-add-exercises-to-routines.js` | Agrega `routines.exercises` (JSONB) con la lista planificada de ejercicios y series (`[{ name, sets }]`). |
 | `20261224000000-add-personalized-packs-and-routine-active.js` | Agrega `packs.isPersonalized`, `packs.ownerUserId` (único, FK a `users`, `SET NULL`) para el plan privado de cada clienta y `routines.isActive` (default `true`) para habilitar/deshabilitar rutinas sin borrarlas. Todo aditivo. |
+| `20261224120000-create-scheduled-routines.js` | Crea la tabla `scheduled_routines` (`userId`, `routineId`, `scheduledDate` DATEONLY, FKs con `CASCADE`) con índice único `(userId, routineId, scheduledDate)` e índice `(userId, scheduledDate)` para el calendario semanal. Todo aditivo. |
 
 Estado local actual: `20261020000000-initial-schema.js` quedó marcada como aplicada en
-`SequelizeMeta` (la base ya tenía el schema) y todas las migraciones siguientes están
-aplicadas. `npm run migrate:status` debe mostrar todas en `up`.
+`SequelizeMeta` (la base ya tenía el schema) y las migraciones hasta `20261224000000` están
+aplicadas. Las migraciones nuevas deben correrse con `npm run migrate` desde `backend/`;
+`npm run migrate:status` muestra cuáles faltan.
 
 ## Reglas de seguridad
 

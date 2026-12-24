@@ -1,6 +1,7 @@
 const router = require("express").Router();
 const ctrl = require("../controllers/accountController");
 const weightCtrl = require("../controllers/weightController");
+const calendarCtrl = require("../controllers/calendarController");
 const { requireAuth } = require("../middleware/auth");
 const wrap = require("../middleware/asyncHandler");
 
@@ -18,6 +19,10 @@ router.post("/historial", wrap(ctrl.completeWorkout));
 router.put("/historial/:id/comentario", wrap(ctrl.updateWorkoutComment));
 router.get("/progreso", wrap(ctrl.progressSummary));
 router.get("/siguiente-rutina", wrap(ctrl.nextRoutine));
+router.get("/calendario", wrap(calendarCtrl.listCalendar));
+router.post("/calendario", wrap(calendarCtrl.scheduleRoutine));
+router.put("/calendario/:id", wrap(calendarCtrl.moveScheduledRoutine));
+router.delete("/calendario/:id", wrap(calendarCtrl.unscheduleRoutine));
 router.get("/rutinas/:routineId/pesos", wrap(weightCtrl.listRoutineWeights));
 router.post("/rutinas/:routineId/pesos", wrap(weightCtrl.createRoutineWeight));
 router.post("/rutinas/:routineId/entreno", wrap(weightCtrl.finishWorkout));

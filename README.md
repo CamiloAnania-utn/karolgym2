@@ -1,8 +1,8 @@
 # 🧡 KAROLGYM
 
-App de entrenamiento personal: contenido gratuito, packs de entrenamiento pagos, cuenta de usuario
-con calendario/favoritos/historial, caminatas con cronómetro, checks de comunidad, planes
-personalizados 1:1, y un panel de administración completo.
+App de entrenamiento personal: contenido gratuito, packs de entrenamiento, cuenta de usuario
+con calendario semanal de rutinas, favoritos, historial, caminatas con cronómetro, checks de
+comunidad, planes personalizados 1:1, y un panel de administración completo.
 
 **Stack**: React + Vite + Tailwind (frontend) · Express + Sequelize + PostgreSQL (backend).
 
@@ -123,6 +123,9 @@ karolgym/
   (`[{ name, sets }]`) que se precarga al iniciar el modo entreno.
 - **RoutineWeightLog** = series registradas por ejercicio con peso, repeticiones y número de serie;
   alimentan el entreno guiado y la comparación semanal.
+- **ScheduledRoutine** = rutina activa asignada por la clienta a un día concreto de su calendario
+  semanal (`scheduledDate` en formato `YYYY-MM-DD`). Una rutina puede estar una vez por semana; se
+  puede mover a otro día o quitar del calendario.
 - **Purchase** → cuando se confirma (manual para transferencia, o automática si se integra el webhook
   de Mercado Pago) crea un **UserPack**, que es lo que activa el pack para ese usuario. Un usuario
   puede tener varios `UserPack` activos al mismo tiempo. La compra guarda el cupón aplicado
@@ -143,10 +146,11 @@ panel), cupones con validación atómica, activación automática de packs, cuen
 "Mis compras" con seguimiento de transferencias, entreno guiado que arranca con los ejercicios y
 series planificados en la rutina, con series editables/eliminables, descanso configurable con alarma
 sonora y vibración al terminar, resumen final con volumen y comparación ilustrada, comentario de
-desempeño en el historial, transiciones suaves, caminatas con cronómetro, checks con muro de
-comunidad (sin textos vacíos), solicitud de personalizados, y el panel de administración con CRUD
-completo de packs/subpacks/rutinas (incluidos ejercicios y series por día, con orden validado),
-contenido gratis, gestión de compras, usuarios y estadísticas.
+desempeño en el historial, transiciones suaves, calendario semanal con rutinas ubicadas por día
+(arrastrar o tocar rutina y día) y opción de mover rutinas salteadas a hoy, caminatas con
+cronómetro, checks con muro de comunidad (sin textos vacíos), solicitud de personalizados, y el
+panel de administración con CRUD completo de packs/subpacks/rutinas (incluidos ejercicios y series
+por día, con orden validado), contenido gratis, gestión de compras, usuarios y estadísticas.
 
 Quedan como siguientes pasos (señalados también en el documento original como decisiones pendientes):
 
@@ -155,13 +159,10 @@ Quedan como siguientes pasos (señalados también en el documento original como 
    transferencia se cargan como URLs de texto. Para subir archivos directamente habría que sumar
    almacenamiento (ej. S3/Cloudinary) + un endpoint de upload (el backend ya trae `multer` como
    dependencia, listo para esto).
-3. **Asignación de días del calendario**: hoy el calendario muestra las rutinas de cada pack activo
-   agrupadas por pack; falta definir la lógica de qué rutina le toca a qué día de la semana cuando hay
-   varios packs combinados (es una de las decisiones que el documento original dejó abierta).
-4. **Notificaciones push/email reales**: la configuración de recordatorios (noche anterior / mismo día)
+3. **Notificaciones push/email reales**: la configuración de recordatorios (noche anterior / mismo día)
    ya se guarda por usuario; falta el servicio que efectivamente las dispare.
-5. **Generación del "check de caminata" como PNG** para compartir en Instagram.
-6. **Notificaciones de descanso en segundo plano**: el aviso sonoro/vibración del entreno funciona
+4. **Generación del "check de caminata" como PNG** para compartir en Instagram.
+5. **Notificaciones de descanso en segundo plano**: el aviso sonoro/vibración del entreno funciona
    mientras la pestaña está abierta; con la app en segundo plano o pantalla bloqueada depende de las
    limitaciones del navegador.
 

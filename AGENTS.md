@@ -58,7 +58,7 @@ karolgym/
 │   │   ├── config/              # Conexión Sequelize y configuración de CLI
 │   │   ├── controllers/         # Lógica HTTP de cada recurso
 │   │   ├── middleware/          # auth.js, security.js (cabeceras/rate limit), asyncHandler.js
-│   │   ├── models/              # Modelos y asociaciones Sequelize (incluye RoutineWeightLog)
+│   │   ├── models/              # Modelos y asociaciones Sequelize (incluye RoutineWeightLog y ScheduledRoutine)
 │   │   ├── routes/              # Definición de endpoints
 │   │   ├── seed/                # Datos demo destructivos para desarrollo
 │   │   ├── services/            # Precios/cupones y progreso
@@ -105,6 +105,7 @@ karolgym/
 - **PersonalizedRequest**: solicitud y revisión de planes personalizados 1:1.
 - **Coupon**: descuentos porcentuales o fijos, vigencia, estado y límite de usos.
 - **RoutineWeightLog**: series registradas por rutina/ejercicio con `weightKg`, `repetitions`, `setNumber` y `performedAt`; alimentan el entreno guiado y la comparación semanal.
+- **ScheduledRoutine**: rutina de un `UserPack` activo asignada por la clienta a una fecha concreta (`scheduledDate`, `DATEONLY`). Dentro de una misma semana cada rutina puede tener una sola asignación: al reagendarla se mueve la existente y al sacarla se elimina. Las rutinas inactivas o sin `UserPack` activo no se listan ni se pueden asignar/mover.
 
 Reglas importantes:
 
@@ -118,6 +119,7 @@ Reglas importantes:
 - El listado público de contenido gratuito no incluye `videoUrl` y muestra todo el contenido cargado (no hay estado borrador); el detalle solo entrega `videoUrl` con sesión (`attachUserIfPresent`). En el panel, el formulario de contenido gratuito solo pide Título, Tipo de ejercicio (con opción de agregar uno nuevo), URL del video de YouTube Shorts y Descripción opcional; al guardar se publica automáticamente y se conservan los campos previos (miniatura, duración) si existían.
 - Registrar un entreno con `POST /api/cuenta/historial` no duplica la misma rutina el mismo día y valida existencia y acceso.
 - Los checks requieren siempre un texto no vacío (se recorta antes de guardar), tanto públicos como privados; el muro de comunidad además excluye notas vacías.
+- Las fechas del calendario viajan como `YYYY-MM-DD` sin hora ni zona horaria. El backend valida fechas reales, exige que la rutina siga activa y pertenezca a un `UserPack` activo de la usuaria, y evita que una misma rutina quede dos veces en la misma semana. El calendario no modifica el historial ni marca entrenamientos completados.
 
 ## Endpoints de la API
 
@@ -180,6 +182,10 @@ Leyenda de acceso:
 | PUT | `/api/cuenta/historial/:id/comentario` | Usuario | Editar el comentario de desempeño de un entreno propio |
 | GET | `/api/cuenta/progreso` | Usuario | Obtener totales, actividad y racha de semanas consecutivas |
 | GET | `/api/cuenta/siguiente-rutina` | Usuario | Sugerir la próxima rutina |
+| GET | `/api/cuenta/calendario` | Usuario | Listar asignaciones de una semana (`start` y `end` en `YYYY-MM-DD`) de rutinas activas accesibles |
+| POST | `/api/cuenta/calendario` | Usuario | Asignar (o mover dentro de la semana) una rutina a un día |
+| PUT | `/api/cuenta/calendario/:id` | Usuario | Mover una asignación propia a otro día; 409 si la rutina ya está esa semana |
+| DELETE | `/api/cuenta/calendario/:id` | Usuario | Quitar una asignación propia del calendario |
 | GET | `/api/cuenta/rutinas/:routineId/pesos` | Usuario | Listar pesos de la semana actual y anterior de una rutina accesible |
 | POST | `/api/cuenta/rutinas/:routineId/pesos` | Usuario | Registrar un peso manual (asigna `setNumber` automático) |
 | POST | `/api/cuenta/rutinas/:routineId/entreno` | Usuario | Finalizar entreno: guarda series, `CompletedWorkout` con duración y comentario |
@@ -235,6 +241,7 @@ Todos estos endpoints requieren acceso **Admin**.
 - **Cuenta**: `/cuenta`, `/cuenta/packs`, `/cuenta/compras`, `/cuenta/calendario`, `/cuenta/favoritos`, `/cuenta/historial`, `/cuenta/caminatas` y `/cuenta/checks`.
 - **Administración**: `/admin`, `/admin/packs`, `/admin/contenido-gratis`, `/admin/compras`, `/admin/cupones`, `/admin/usuarios` y `/admin/personalizados`.
 - **Asignación rápida de packs**: desde una solicitud aprobada/activa (`AdminPersonalizedPage`) o desde la ficha de una clienta (`AdminUsersPage`) se abre `AssignPackDialog`, que ofrece asignar un pack existente o crear/administrar el plan personalizado privado de esa clienta. El diálogo reutiliza `RoutineForm`/`RoutineList` (`frontend/src/components/admin/`) para cargar, editar, duplicar, habilitar/deshabilitar o borrar rutinas, y los packs personalizados se gestionan solo desde ahí (no en `AdminPacksPage`).
+- **Calendario semanal**: `/cuenta/calendario` muestra una semana de lunes a domingo con navegación anterior/siguiente y el botón "Volver a hoy". Las rutinas activas de los packs de la clienta aparecen en "Rutinas sin ubicar"; se asignan a un día arrastrando desde el ícono de puntos o tocando la rutina y luego el botón del día. Se pueden mover entre días, quitar (botón × o soltando en la bandeja) y las rutinas de días pasados ofrecen "Mover a hoy". En móvil las celdas se apilan en una columna y los botones explícitos por día permiten ubicar sin depender del arrastre táctil.
 
 `ProtectedRoute` conserva la ubicación de origen para volver después del login. `AdminRoute` exige rol administrador. La autorización real de videos, compras y datos siempre debe mantenerse también en el backend.
 
@@ -290,6 +297,7 @@ npm run preview           # Servir el build localmente
 - El entreno guiado (`WorkoutSession.jsx`) arranca con los ejercicios y series definidos en `routine.exercises` (los carga el admin en la rutina), los completa con el historial de la semana anterior sin pisar lo que la usuaria ya escribió, guarda borrador en `localStorage` (`karolgym_workout_${user.id}_${routine.id}`), permite eliminar series, inicia el descanso al completar una serie, avisa con sonido Web Audio + vibración al terminar, y muestra un resumen con volumen/comparaciones y comentario opcional antes de guardar. Si una rutina vieja no tiene ejercicios configurados, cae al historial previo o permite agregarlos a mano.
 - La creación de rutinas en admin usa `frontend/src/components/admin/RoutineForm.jsx` (compartido entre `AdminPacksPage` y `AssignPackDialog`) con el catálogo de 20 ejercicios recomendados agrupados por categoría de `frontend/src/utils/exerciseCatalog.js`, filtros por categoría, ejercicios nuevos y ordenamiento por arrastre (ícono de puntos, también con flechas por teclado) con animación suave. El formulario permite elegir varios elementos/equipos, y nivel/objetivo/elementos se pueden quitar tocando el chip activo o el botón de borrar del valor personalizado. Ya no muestra duración, link de video general ni el bloque de opciones avanzadas (día, categorías y descripción); al editar se conservan esos valores previos. La lista de packs del admin se puede filtrar por búsqueda, estado (publicado/borrador) y nivel.
 - La duración preferida de descanso se persiste por usuaria en `localStorage` (`karolgym_rest_seconds_${user.id}`).
+- El calendario (`CalendarPage.jsx`) guarda las asignaciones en `scheduled_routines` mediante los endpoints `/api/cuenta/calendario`. Cada semana se consulta aparte; una rutina puede planificarse en semanas distintas, pero una sola vez por semana. `mover a hoy` actualiza la asignación existente y, si el día de hoy cae en otra semana, la vista salta a la semana actual. Las fechas se calculan en horario local del navegador y se envían como `YYYY-MM-DD`.
 - Las transiciones suaves del entreno y de los checks usan clases `.animate-fade-in`, `.animate-slide-up`, `.animate-card-in` y `.animate-pop-in` definidas en `index.css`, respetando `prefers-reduced-motion`.
 - No hay pruebas automatizadas, linting ni formateo configurados. Como verificación mínima, ejecutar `npm run build` en frontend y comprobar `/api/health` junto con el flujo manual afectado.
 
@@ -299,7 +307,7 @@ npm run preview           # Servir el build localmente
 - `npm run seed` utiliza `sync({ force: true })` y **elimina todos los datos**. `npm run seed:users` agrega alumnas demo sin borrar.
 - Mercado Pago y su webhook aún no están integrados; las transferencias dependen de revisión manual. El aviso de transferencia se registra con `transferSentAt` aunque no se adjunte comprobante.
 - Videos, imágenes y comprobantes se almacenan como URLs; no existe todavía subida de archivos.
-- El calendario agrupa rutinas activas, pero todavía no asigna automáticamente entrenamientos a fechas.
+- El calendario semanal asigna rutinas activas a fechas manualmente mediante `ScheduledRoutine`; no marca automáticamente rutinas como completadas ni las mueve solo si una fecha pasa.
 - Las preferencias de notificaciones se guardan en el backend, pero no hay envío real de emails o push; la sección de recordatorios ya no se muestra en Mi espacio.
 - Las métricas de caminatas se estiman desde el tiempo transcurrido; no hay medición GPS o de sensores.
 - El aviso sonoro/vibración del descanso funciona con la pestaña activa; en segundo plano depende del navegador.

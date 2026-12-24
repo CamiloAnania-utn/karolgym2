@@ -15,6 +15,7 @@ const PersonalizedRequest = require("./PersonalizedRequest");
 const NotificationSetting = require("./NotificationSetting");
 const Coupon = require("./Coupon");
 const RoutineWeightLog = require("./RoutineWeightLog");
+const ScheduledRoutine = require("./ScheduledRoutine");
 
 // Pack -> SubPack -> Routine
 Pack.hasMany(SubPack, { foreignKey: "packId", as: "subPacks", onDelete: "CASCADE" });
@@ -65,6 +66,12 @@ RoutineWeightLog.belongsTo(User, { foreignKey: "userId", as: "user" });
 Routine.hasMany(RoutineWeightLog, { foreignKey: "routineId", as: "weightLogs", onDelete: "CASCADE" });
 RoutineWeightLog.belongsTo(Routine, { foreignKey: "routineId", as: "routine" });
 
+// Calendario semanal: rutina asignada a una fecha concreta
+User.hasMany(ScheduledRoutine, { foreignKey: "userId", as: "scheduledRoutines", onDelete: "CASCADE" });
+ScheduledRoutine.belongsTo(User, { foreignKey: "userId", as: "user" });
+Routine.hasMany(ScheduledRoutine, { foreignKey: "routineId", as: "scheduledRoutines", onDelete: "CASCADE" });
+ScheduledRoutine.belongsTo(Routine, { foreignKey: "routineId", as: "routine" });
+
 // Caminatas
 User.hasMany(Walk, { foreignKey: "userId", as: "walks", onDelete: "CASCADE" });
 Walk.belongsTo(User, { foreignKey: "userId", as: "user" });
@@ -94,4 +101,5 @@ module.exports = {
   NotificationSetting,
   Coupon,
   RoutineWeightLog,
+  ScheduledRoutine,
 };
