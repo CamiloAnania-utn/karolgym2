@@ -34,6 +34,8 @@ const ICONS = {
   bag: <><path d="M6 8h12l2 13H4L6 8Z" /><path d="M9 9V6a3 3 0 0 1 6 0v3" /></>,
   clipboard: <><rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 4V2h6v2M9 10h6M9 14h6" /></>,
   trash: <><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" /></>,
+  instagram: <><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r="0.8" fill="currentColor" stroke="none" /></>,
+  whatsapp: <><path d="M20.5 11.5a8.5 8.5 0 0 1-12.6 7.4L3.5 20l1.2-4.3A8.5 8.5 0 1 1 20.5 11.5Z" /><path d="M8.7 8.3c.2-.5.5-.5.8-.5h.4c.2 0 .4 0 .5.4l.7 1.7c.1.3 0 .5-.2.7l-.5.6c-.1.2-.2.3 0 .6.5.9 1.2 1.6 2.1 2.1.3.2.4.1.6-.1l.6-.7c.2-.2.4-.2.6-.1l1.7.8c.3.1.4.3.4.5 0 .3-.2.9-.5 1.2-.4.4-1 .6-1.6.6-1 0-2.4-.4-3.8-1.6-1.5-1.3-2.6-2.9-2.6-4.2 0-.5.2-1.1.5-1.4Z" /></>,
 };
 
 export default function Icon({ name, size = 20, className = "", strokeWidth = 1.8 }) {

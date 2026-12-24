@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import Logo from "../components/Logo";
 import Icon from "../components/Icon";
+import { INSTAGRAM_URL, WHATSAPP_CONTACT } from "../config/contact";
 
 const NAV_LINKS = [
   { to: "/gratis", label: "Contenido gratis" },
@@ -100,10 +101,30 @@ export default function PublicLayout() {
         <div className="section flex flex-col items-center justify-between gap-5 py-9 text-sm text-cream-muted sm:flex-row">
           <Logo />
           <p>© {new Date().getFullYear()} KAROLGYM. Entrená a tu manera.</p>
-          <div className="flex gap-4">
-            <Link to="/gratis" className="hover:text-coral">Gratis</Link>
-            <Link to="/packs" className="hover:text-coral">Packs</Link>
-            <Link to="/personalizados" className="hover:text-coral">1:1</Link>
+          <div className="flex min-w-[120px] flex-wrap items-center justify-end gap-x-4 gap-y-2">
+            {INSTAGRAM_URL && (
+              <a
+                href={INSTAGRAM_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 whitespace-nowrap transition-colors hover:text-coral"
+              >
+                <Icon name="instagram" size={16} />
+                Instagram
+              </a>
+            )}
+            {WHATSAPP_CONTACT && (
+              <a
+                href={WHATSAPP_CONTACT.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 whitespace-nowrap transition-colors hover:text-coral"
+                aria-label={`Escribinos por WhatsApp al ${WHATSAPP_CONTACT.label}`}
+              >
+                <Icon name="whatsapp" size={16} />
+                {WHATSAPP_CONTACT.label}
+              </a>
+            )}
           </div>
         </div>
       </footer>

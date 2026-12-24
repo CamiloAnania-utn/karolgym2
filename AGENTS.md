@@ -276,7 +276,7 @@ npm run build             # Compilación de producción en dist/
 npm run preview           # Servir el build localmente
 ```
 
-`VITE_API_URL` define la URL de la API. En desarrollo, Vite abre el puerto `5173` y proxya `/api` a `http://localhost:4000`.
+`VITE_API_URL` define la URL de la API. En desarrollo, Vite abre el puerto `5173` y proxya `/api` a `http://localhost:4000`. El pie de página muestra el link de Instagram y el número de WhatsApp configurados en `VITE_INSTAGRAM_URL` y `VITE_WHATSAPP_NUMBER` (si están vacíos, no se muestran).
 
 ## Convenciones y mantenimiento
 
