@@ -311,6 +311,11 @@ exports.updateRoutine = async (req, res) => {
   if (req.body.exercises !== undefined) {
     routine.exercises = parseRoutineExercises(req.body.exercises);
   }
+  if (req.body.isActive !== undefined) {
+    const active = parseBoolean(req.body.isActive);
+    if (active === null) return badRequest(res, "isActive debe ser verdadero o falso");
+    routine.isActive = active;
+  }
   if (req.body.order !== undefined) {
     const parsedOrder = parseOrder(req.body.order, { min: 1 });
     if (parsedOrder === null) return badRequest(res, "El orden debe ser un número entero mayor o igual a 1");
@@ -382,6 +387,7 @@ exports.duplicateRoutine = async (req, res) => {
     objective: routine.objective,
     categories: routine.categories,
     exercises: routine.exercises,
+    isActive: routine.isActive,
     order,
   });
 
@@ -568,13 +574,17 @@ exports.getUserDetail = async (req, res) => {
   });
   if (!user) return badRequest(res, "No encontrado", 404);
 
-  const [activePacks, completedWorkouts, requests] = await Promise.all([
-    UserPack.findAll({ where: { userId: user.id, active: true }, include: [{ model: SubPack, as: "subPack" }] }),
+  const [activePacks, completedWorkouts, requests, personalizedPack] = await Promise.all([
+    UserPack.findAll({
+      where: { userId: user.id, active: true },
+      include: [{ model: SubPack, as: "subPack", include: [{ model: Pack, as: "pack" }] }],
+    }),
     CompletedWorkout.count({ where: { userId: user.id } }),
     PersonalizedRequest.findAll({ where: { userId: user.id }, order: [["createdAt", "DESC"]] }),
+    findPersonalizedPlan(user.id),
   ]);
 
-  res.json({ user, activePacks, completedWorkoutsCount: completedWorkouts, personalizedRequests: requests });
+  res.json({ user, activePacks, completedWorkoutsCount: completedWorkouts, personalizedRequests: requests, personalizedPack });
 };
 
 // Dar de baja/alta manual de un pack para un usuario (soporte).
@@ -590,6 +600,142 @@ exports.toggleUserPack = async (req, res) => {
   if (userPack.active) userPack.activatedAt = new Date();
   await userPack.save();
   res.json({ userPack });
+};
+
+// ---- Plan personalizado privado (uno por clienta) ----
+// Un solo pack privado por clienta (ownerUserId tiene índice único) con un subpack
+// interno no publicado y todas las rutinas asignadas a lo largo del tiempo; cada
+// rutina se habilita o deshabilita con isActive sin borrar su historial.
+function findPersonalizedPlan(userId, transaction = null) {
+  return Pack.findOne({
+    where: { ownerUserId: userId, isPersonalized: true },
+    include: [{
+      model: SubPack,
+      as: "subPacks",
+      separate: true,
+      order: [["order", "ASC"]],
+      include: [{ model: Routine, as: "routines", separate: true, order: [["order", "ASC"]] }],
+    }],
+    order: [["order", "ASC"]],
+    transaction,
+  });
+}
+
+function normalizePersonalizedLevel(value) {
+  const text = String(value || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  if (text.includes("avanz")) return "avanzado";
+  if (text.includes("interm") || text.includes("medio")) return "intermedio";
+  return "inicial";
+}
+
+function parsePersonalizedDays(value) {
+  const days = Number.parseInt(String(value ?? "").trim(), 10);
+  return Number.isInteger(days) && days >= 1 && days <= 7 ? days : 3;
+}
+
+function personalizedSubPackFields(user, formData) {
+  const data = formData && typeof formData === "object" ? formData : {};
+  const objective = String(data.objetivo || "").trim().slice(0, 255);
+  const description = String(data.comentarios || "").trim().slice(0, 1000);
+  return {
+    name: "Rutinas personalizadas",
+    slug: `personalizado-${String(user.id).slice(0, 8)}`,
+    level: normalizePersonalizedLevel(data.nivel),
+    daysPerWeek: parsePersonalizedDays(data.diasDisponibles),
+    price: 0,
+    description: description || null,
+    objective: objective || null,
+    isPublished: false,
+    order: 1,
+  };
+}
+
+async function ensurePersonalizedPlan(user, request, transaction) {
+  let pack = await Pack.findOne({ where: { ownerUserId: user.id, isPersonalized: true }, transaction });
+  let created = false;
+
+  if (!pack) {
+    const base = slugify(String(user.name || ""), { lower: true, strict: true }) || "clienta";
+    let slug = `personalizado-${base}-${String(user.id).slice(0, 8)}`;
+    let suffix = 1;
+    while (await Pack.findOne({ where: { slug }, transaction })) {
+      slug = `personalizado-${base}-${String(user.id).slice(0, 8)}-${suffix}`;
+      suffix += 1;
+    }
+    const maxOrder = await Pack.max("order", { transaction });
+    const order = (Number.isFinite(Number(maxOrder)) ? Number(maxOrder) : 0) + 1;
+    pack = await Pack.create({
+      name: String(user.name || "").trim().slice(0, 120) || "Plan personalizado",
+      slug,
+      description: `Plan personalizado de ${user.name}`,
+      isPublished: false,
+      isPersonalized: true,
+      ownerUserId: user.id,
+      order,
+    }, { transaction });
+    created = true;
+  }
+
+  let subPack = await SubPack.findOne({
+    where: { packId: pack.id },
+    order: [["order", "ASC"]],
+    transaction,
+  });
+  if (!subPack) {
+    subPack = await SubPack.create({
+      packId: pack.id,
+      ...personalizedSubPackFields(user, request?.formData),
+    }, { transaction });
+  }
+
+  const [userPack] = await UserPack.findOrCreate({
+    where: { userId: user.id, subPackId: subPack.id },
+    defaults: { active: true, activatedAt: new Date() },
+    transaction,
+  });
+  if (!userPack.active) {
+    userPack.active = true;
+    userPack.activatedAt = new Date();
+    await userPack.save({ transaction });
+  }
+
+  return { pack, subPack, created };
+}
+
+exports.getPersonalizedPlan = async (req, res) => {
+  const user = await User.findByPk(req.params.id, { attributes: ["id", "name", "email", "role"] });
+  if (!user) return badRequest(res, "Usuaria no encontrada", 404);
+  const plan = await findPersonalizedPlan(user.id);
+  res.json({ plan });
+};
+
+exports.createPersonalizedPlan = async (req, res) => {
+  const { requestId } = req.body || {};
+  const user = await User.findByPk(req.params.id, { attributes: ["id", "name", "email", "role"] });
+  if (!user) return badRequest(res, "Usuaria no encontrada", 404);
+
+  const result = await sequelize.transaction(async (transaction) => {
+    let request = null;
+    if (requestId) {
+      request = await PersonalizedRequest.findOne({
+        where: { id: requestId, userId: user.id },
+        transaction,
+      });
+      if (!request) throw withStatus("La solicitud no pertenece a esta clienta", 404);
+      if (!["aprobado", "activo"].includes(request.status)) {
+        throw withStatus("Primero aprobá la solicitud para asignar el plan personalizado", 409);
+      }
+    }
+    const prepared = await ensurePersonalizedPlan(user, request, transaction);
+    if (request && request.status !== "activo") {
+      request.status = "activo";
+      await request.save({ transaction });
+    }
+    return prepared;
+  });
+
+  const plan = await findPersonalizedPlan(user.id);
+  res.status(result.created ? 201 : 200).json({ plan, created: result.created });
 };
 
 // ---- Personalizados 1:1 ----

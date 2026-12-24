@@ -38,6 +38,7 @@ async function getNextSuggestedRoutine(userId) {
   const done = new Set(completed.map((c) => c.routineId));
   for (const userPack of userPacks) {
     for (const routine of userPack.subPack?.routines || []) {
+      if (routine.isActive === false) continue;
       if (!done.has(routine.id)) return routine;
     }
   }

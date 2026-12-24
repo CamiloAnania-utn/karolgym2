@@ -68,18 +68,27 @@ exports.myActivePacks = async (req, res) => {
     ],
     order: [["activatedAt", "DESC"]],
   });
-  res.json({ activePacks: userPacks });
+  const activePacks = userPacks.map((userPack) => {
+    const plain = userPack.toJSON();
+    if (plain.subPack) {
+      plain.subPack.routines = (plain.subPack.routines || [])
+        .filter((routine) => routine.isActive !== false)
+        .sort((a, b) => Number(a.order) - Number(b.order));
+    }
+    return plain;
+  });
+  res.json({ activePacks });
 };
 
 exports.myFavorites = async (req, res) => {
   const favorites = await Favorite.findAll({ where: { userId: req.user.id }, order: [["createdAt", "DESC"]] });
 
   const freeContentIds = favorites.filter((f) => f.contentType === "free_content").map((f) => f.contentId);
-  const routineIds = favorites.filter((f) => f.contentType === "routine").map((f) => f.contentId);
+  const activityRoutineIds = favorites.filter((f) => f.contentType === "routine").map((f) => f.contentId);
 
   const [freeContents, routines] = await Promise.all([
     freeContentIds.length ? FreeContent.findAll({ where: { id: freeContentIds } }) : [],
-    routineIds.length ? Routine.findAll({ where: { id: routineIds } }) : [],
+    activityRoutineIds.length ? Routine.findAll({ where: { id: activityRoutineIds, isActive: true } }) : [],
   ]);
 
   res.json({ freeContents, routines });
@@ -115,15 +124,21 @@ exports.completeWorkout = async (req, res) => {
   const { routineId } = req.body;
   if (!routineId) return res.status(400).json({ error: "Falta routineId" });
 
-  const routine = await Routine.findByPk(routineId);
-  if (!routine) return res.status(404).json({ error: "Rutina no encontrada" });
+  const routine = await Routine.findByPk(routineId, {
+    include: [{ model: SubPack, as: "subPack" }],
+  });
+  if (!routine || routine.isActive === false) {
+    return res.status(404).json({ error: "Rutina no disponible" });
+  }
 
   // Misma regla de acceso que al reproducir la rutina: pack activo o Dia 1 (preview).
+  // Los planes privados siempre requieren el pack activo.
   const activation = await UserPack.findOne({
     where: { userId: req.user.id, subPackId: routine.subPackId, active: true },
   });
-  if (!activation && routine.order !== 1) {
-    return res.status(403).json({ error: "No tenés acceso a esta rutina" });
+  if (!activation) {
+    const isPublicPreview = routine.order === 1 && routine.subPack?.isPublished === true;
+    if (!isPublicPreview) return res.status(403).json({ error: "No tenés acceso a esta rutina" });
   }
 
   // Evitamos duplicados infinitos: una rutina se marca como completada una vez por dia.

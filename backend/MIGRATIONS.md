@@ -89,6 +89,7 @@ Correr `npm run migrate` desde `backend/` las aplica en orden:
 | `20261218040000-add-coupon-and-transfer-fields-to-purchases.js` | Agrega `purchases.couponId` (FK a `coupons`, `SET NULL`) y `purchases.transferSentAt` (marca de aviso de transferencia). |
 | `20261218050000-add-summary-fields-to-completed-workouts.js` | Agrega `completed_workouts.durationSeconds` y `completed_workouts.comment` para el resumen del entreno. |
 | `20261218060000-add-exercises-to-routines.js` | Agrega `routines.exercises` (JSONB) con la lista planificada de ejercicios y series (`[{ name, sets }]`). |
+| `20261224000000-add-personalized-packs-and-routine-active.js` | Agrega `packs.isPersonalized`, `packs.ownerUserId` (único, FK a `users`, `SET NULL`) para el plan privado de cada clienta y `routines.isActive` (default `true`) para habilitar/deshabilitar rutinas sin borrarlas. Todo aditivo. |
 
 Estado local actual: `20261020000000-initial-schema.js` quedó marcada como aplicada en
 `SequelizeMeta` (la base ya tenía el schema) y todas las migraciones siguientes están

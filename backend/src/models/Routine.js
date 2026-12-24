@@ -15,6 +15,8 @@ const Routine = sequelize.define("Routine", {
   // Ejercicios planificados por la entrenadora: [{ name, sets }].
   // El modo entreno los usa para arrancar con la lista y la cantidad de series ya cargadas.
   exercises: { type: DataTypes.JSONB, allowNull: false, defaultValue: [] },
+  // Las rutinas deshabilitadas no se muestran ni se pueden reproducir para las clientas.
+  isActive: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
   order: { type: DataTypes.INTEGER, defaultValue: 0 },
 }, {
   tableName: "routines",

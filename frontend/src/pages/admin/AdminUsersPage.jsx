@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import api from "../../api/client";
 import Icon from "../../components/Icon";
+import AssignPackDialog from "../../components/admin/AssignPackDialog";
 
 export default function AdminUsersPage() {
   const [users, setUsers] = useState([]);
@@ -8,7 +9,7 @@ export default function AdminUsersPage() {
   const [selected, setSelected] = useState(null);
   const [detail, setDetail] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
-  const [subPackId, setSubPackId] = useState("");
+  const [assignTarget, setAssignTarget] = useState(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -23,7 +24,7 @@ export default function AdminUsersPage() {
     Promise.all([api.get("/admin/usuarios"), api.get("/admin/packs")])
       .then(([usersRes, packsRes]) => {
         setUsers(usersRes.data.users);
-        setPacks(packsRes.data.packs);
+        setPacks((packsRes.data.packs || []).filter((pack) => !pack.isPersonalized));
       })
       .catch(() => setError("No pudimos cargar usuarias y packs."));
   }, []);
@@ -78,6 +79,7 @@ export default function AdminUsersPage() {
     setSelected(user);
     setDetail(null);
     setDetailLoading(true);
+    setAssignTarget(null);
     setMessage("");
     setError("");
     try {
@@ -89,7 +91,7 @@ export default function AdminUsersPage() {
     }
   }
 
-  async function setPackActive(active, targetSubPackId = subPackId) {
+  async function setPackActive(active, targetSubPackId) {
     if (!selected || !targetSubPackId || saving) return;
     setSaving(true);
     setMessage("");
@@ -97,7 +99,6 @@ export default function AdminUsersPage() {
     try {
       await api.post("/admin/usuarios/toggle-pack", { userId: selected.id, subPackId: targetSubPackId, active });
       await loadDetail(selected.id);
-      setSubPackId("");
       setMessage(active ? "Pack asignado correctamente." : "Pack desactivado correctamente.");
     } catch (err) {
       setError(err.response?.data?.error || "No pudimos actualizar el pack.");
@@ -105,6 +106,9 @@ export default function AdminUsersPage() {
       setSaving(false);
     }
   }
+
+  const personalizedPlan = detail?.personalizedPack || null;
+  const personalizedRoutines = personalizedPlan?.subPacks?.[0]?.routines || [];
 
   return (
     <div>
@@ -276,30 +280,60 @@ export default function AdminUsersPage() {
                 </div>
               </div>
 
-              <section className="rounded-2xl bg-coral/5 p-4">
-                <label className="label" htmlFor="assign-pack">Asignar un pack</label>
-                <div className="flex flex-col gap-3 sm:flex-row">
-                  <select id="assign-pack" className="input flex-1" value={subPackId} onChange={(event) => setSubPackId(event.target.value)}>
-                    <option value="">Elegí una versión…</option>
-                    {packs.map((pack) => (
-                      <optgroup key={pack.id} label={pack.name}>
-                        {pack.subPacks?.map((subPack) => <option key={subPack.id} value={subPack.id}>{subPack.name}</option>)}
-                      </optgroup>
-                    ))}
-                  </select>
-                  <button onClick={() => setPackActive(true)} disabled={!subPackId || saving} className="btn-primary shrink-0"><Icon name="plus" size={17} /> Asignar</button>
-                </div>
-              </section>
+              {detail.user.role !== "admin" && (
+                <section className="rounded-2xl bg-coral/5 p-4">
+                  <p className="label !mb-0">Asignar un pack</p>
+                  <p className="mt-1 text-xs leading-relaxed text-cream-muted">
+                    Elegí un pack existente o creá un plan personalizado privado para {detail.user.name}.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setAssignTarget({ client: detail.user, requestId: null, initialView: "choice" })}
+                    className="btn-primary mt-3 !py-2 text-sm"
+                  >
+                    <Icon name="plus" size={17} /> Asignar pack
+                  </button>
+                </section>
+              )}
+
+              {personalizedPlan && (
+                <section className="rounded-2xl border border-ink-line p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <p className="font-subtitle text-sm font-bold">Plan personalizado</p>
+                      <p className="mt-1 text-xs text-cream-muted">
+                        {personalizedPlan.name} · {personalizedRoutines.length} {personalizedRoutines.length === 1 ? "rutina" : "rutinas"}
+                        {" · "}{personalizedRoutines.filter((routine) => routine.isActive !== false).length} activas
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setAssignTarget({ client: detail.user, requestId: null, initialView: "plan" })}
+                      className="btn-secondary !min-h-0 !px-4 !py-2 text-xs"
+                    >
+                      <Icon name="settings" size={14} /> Administrar rutinas
+                    </button>
+                  </div>
+                </section>
+              )}
 
               <section>
                 <h3 className="mb-2 font-subtitle text-sm font-bold">Packs activos</h3>
                 {detail.activePacks.length === 0 && <p className="text-sm text-cream-muted">Ninguno todavía.</p>}
-                {detail.activePacks.map((activePack) => (
-                  <div key={activePack.id} className="flex items-center justify-between gap-3 border-b border-ink-line py-3 last:border-0">
-                    <span className="min-w-0 text-sm font-semibold">{activePack.subPack?.name}</span>
-                    <button onClick={() => setPackActive(false, activePack.subPackId)} disabled={saving} className="shrink-0 rounded-full border border-coral/20 px-3 py-1.5 text-xs font-bold text-coral hover:bg-coral/5">Desactivar</button>
-                  </div>
-                ))}
+                {detail.activePacks.map((activePack) => {
+                  const isPersonalizedPack = !!activePack.subPack?.pack?.isPersonalized;
+                  return (
+                    <div key={activePack.id} className="flex items-center justify-between gap-3 border-b border-ink-line py-3 last:border-0">
+                      <span className="flex min-w-0 flex-wrap items-center gap-2 text-sm font-semibold">
+                        <span className="truncate">
+                          {isPersonalizedPack ? activePack.subPack?.pack?.name : activePack.subPack?.name}
+                        </span>
+                        {isPersonalizedPack && <span className="badge border-coral/30 bg-coral/10 text-coral">Personalizado</span>}
+                      </span>
+                      <button onClick={() => setPackActive(false, activePack.subPackId)} disabled={saving} className="shrink-0 rounded-full border border-coral/20 px-3 py-1.5 text-xs font-bold text-coral hover:bg-coral/5">Desactivar</button>
+                    </div>
+                  );
+                })}
               </section>
 
               {detail.personalizedRequests.length > 0 && (
@@ -317,6 +351,23 @@ export default function AdminUsersPage() {
           )}
         </div>
       </div>
+
+      {assignTarget && (
+        <AssignPackDialog
+          client={assignTarget.client}
+          requestId={assignTarget.requestId}
+          initialView={assignTarget.initialView}
+          onClose={() => setAssignTarget(null)}
+          onChanged={async () => {
+            if (!selected?.id) return;
+            try {
+              await loadDetail(selected.id);
+            } catch (err) {
+              setError(err.response?.data?.error || "No pudimos actualizar el detalle de la clienta.");
+            }
+          }}
+        />
+      )}
     </div>
   );
 }

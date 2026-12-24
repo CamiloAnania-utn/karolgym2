@@ -20,6 +20,10 @@ const RoutineWeightLog = require("./RoutineWeightLog");
 Pack.hasMany(SubPack, { foreignKey: "packId", as: "subPacks", onDelete: "CASCADE" });
 SubPack.belongsTo(Pack, { foreignKey: "packId", as: "pack" });
 
+// Plan personalizado privado: un pack por clienta.
+User.hasOne(Pack, { foreignKey: "ownerUserId", as: "personalizedPack" });
+Pack.belongsTo(User, { foreignKey: "ownerUserId", as: "owner" });
+
 SubPack.hasMany(Routine, { foreignKey: "subPackId", as: "routines", onDelete: "CASCADE" });
 Routine.belongsTo(SubPack, { foreignKey: "subPackId", as: "subPack" });
 

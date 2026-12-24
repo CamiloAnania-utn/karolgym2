@@ -93,9 +93,9 @@ karolgym/
 ## Modelo de dominio
 
 - **User**: cuenta de usuaria o administradora; guarda autenticación, rol y perfil.
-- **Pack**: agrupador general de un programa; no tiene precio propio.
-- **SubPack**: versión comprable del pack. Define precio, nivel, días por semana y publicación.
-- **Routine**: día de entrenamiento asociado a un subpack, normalmente con un único video completo. `order` es el número de día y no se repite dentro del mismo subpack (índice único en base). `exercises` guarda la lista planificada (`[{ name, sets }]`) que precarga el modo entreno.
+- **Pack**: agrupador general de un programa; no tiene precio propio. Los packs personalizados (`isPersonalized = true`) son privados, no se publican, pertenecen a una única clienta (`ownerUserId`, único) y llevan su nombre. No aparecen en el catálogo público ni en el listado de packs del admin.
+- **SubPack**: versión comprable del pack. Define precio, nivel, días por semana y publicación. El plan personalizado usa un subpack interno no publicado ("Rutinas personalizadas", precio 0) que solo puede ver su dueña con `UserPack` activo.
+- **Routine**: día de entrenamiento asociado a un subpack, normalmente con un único video completo. `order` es el número de día y no se repite dentro del mismo subpack (índice único en base). `exercises` guarda la lista planificada (`[{ name, sets }]`) que precarga el modo entreno. `isActive` permite habilitar/deshabilitar una rutina sin borrarla; las deshabilitadas no se muestran ni se pueden reproducir/registrar para las clientas (el historial previo se conserva).
 - **Purchase**: compra pendiente, confirmada o rechazada. Al confirmarla se habilita el acceso. Guarda `couponId` si aplicó un cupón con descuento, `transferProofUrl` y `transferSentAt` cuando la usuaria avisa que transfirió.
 - **UserPack**: derecho de acceso de una usuaria a un subpack; pueden coexistir varios activos.
 - **FreeContent**: contenido gratuito. Sus metadatos son públicos, pero el listado nunca expone `videoUrl` y reproducir el video requiere sesión.
@@ -217,8 +217,9 @@ Todos estos endpoints requieren acceso **Admin**.
 | GET | `/api/admin/compras` | Listar y filtrar compras (incluye cupón y aviso de transferencia) |
 | POST | `/api/admin/compras/:id/confirmar` | Confirmar compra pendiente y habilitar pack (409 si ya estaba confirmada/rechazada) |
 | POST | `/api/admin/compras/:id/rechazar` | Rechazar compra pendiente y devolver el uso del cupón (409 si ya estaba confirmada/rechazada) |
-| GET | `/api/admin/usuarios` | Listar usuarias |
-| GET | `/api/admin/usuarios/:id` | Ver detalle y actividad de una usuaria |
+| GET/POST | `/api/admin/usuarios` | Listar usuarias / crear cuenta de clienta |
+| GET/POST | `/api/admin/usuarios/:id/plan-personalizado` | Consultar / crear-o-activar el pack personalizado privado de una clienta (acepta `requestId` para vincular una solicitud aprobada y pasarla a `activo`) |
+| GET | `/api/admin/usuarios/:id` | Ver detalle, packs activos y plan personalizado de una clienta |
 | POST | `/api/admin/usuarios/toggle-pack` | Activar o desactivar acceso a un pack |
 | GET | `/api/admin/personalizados` | Listar solicitudes personalizadas |
 | PUT | `/api/admin/personalizados/:id` | Revisar/actualizar una solicitud |
@@ -233,6 +234,7 @@ Todos estos endpoints requieren acceso **Admin**.
 - **Con sesión**: `/rutinas/:id`, `/checkout/:subPackId` y `/cuenta`.
 - **Cuenta**: `/cuenta`, `/cuenta/packs`, `/cuenta/compras`, `/cuenta/calendario`, `/cuenta/favoritos`, `/cuenta/historial`, `/cuenta/caminatas` y `/cuenta/checks`.
 - **Administración**: `/admin`, `/admin/packs`, `/admin/contenido-gratis`, `/admin/compras`, `/admin/cupones`, `/admin/usuarios` y `/admin/personalizados`.
+- **Asignación rápida de packs**: desde una solicitud aprobada/activa (`AdminPersonalizedPage`) o desde la ficha de una clienta (`AdminUsersPage`) se abre `AssignPackDialog`, que ofrece asignar un pack existente o crear/administrar el plan personalizado privado de esa clienta. El diálogo reutiliza `RoutineForm`/`RoutineList` (`frontend/src/components/admin/`) para cargar, editar, duplicar, habilitar/deshabilitar o borrar rutinas, y los packs personalizados se gestionan solo desde ahí (no en `AdminPacksPage`).
 
 `ProtectedRoute` conserva la ubicación de origen para volver después del login. `AdminRoute` exige rol administrador. La autorización real de videos, compras y datos siempre debe mantenerse también en el backend.
 

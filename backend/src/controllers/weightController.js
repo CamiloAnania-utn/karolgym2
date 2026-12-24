@@ -1,5 +1,5 @@
 const { Op } = require("sequelize");
-const { sequelize, Routine, RoutineWeightLog, UserPack, CompletedWorkout } = require("../models");
+const { sequelize, Routine, RoutineWeightLog, UserPack, SubPack, CompletedWorkout } = require("../models");
 
 function weekStart(date) {
   const result = new Date(date);
@@ -9,10 +9,16 @@ function weekStart(date) {
 }
 
 async function getAccessibleRoutine(routineId, userId) {
-  const routine = await Routine.findByPk(routineId);
+  const routine = await Routine.findByPk(routineId, {
+    include: [{ model: SubPack, as: "subPack" }],
+  });
   if (!routine) return { error: [404, "Rutina no encontrada"] };
+  if (routine.isActive === false) return { error: [404, "Rutina no disponible"] };
   const activation = await UserPack.findOne({ where: { userId, subPackId: routine.subPackId, active: true } });
-  if (!activation && routine.order !== 1) return { error: [403, "No tenés acceso a esta rutina"] };
+  if (!activation) {
+    const isPublicPreview = routine.order === 1 && routine.subPack?.isPublished === true;
+    if (!isPublicPreview) return { error: [403, "No tenés acceso a esta rutina"] };
+  }
   return { routine };
 }
 

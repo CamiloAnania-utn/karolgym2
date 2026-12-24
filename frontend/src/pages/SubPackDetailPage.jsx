@@ -37,15 +37,21 @@ export default function SubPackDetailPage() {
       .filter(Boolean)
   )];
 
+  const isPersonal = !!subPack.pack?.isPersonalized;
+  const backTo = isPersonal ? "/cuenta/packs" : `/packs/${subPack.pack.slug}`;
+  const backLabel = isPersonal ? "Volver a mis packs" : `Volver a ${subPack.pack.name}`;
+
   return (
     <div className="section max-w-4xl py-6 sm:py-10">
       <div className="relative h-[260px] overflow-hidden rounded-[28px] bg-cocoa sm:h-[340px]">
         <img src={getPackImage(subPack.pack)} alt={subPack.pack.name} className="h-full w-full object-cover" />
         <div className="absolute inset-0 bg-gradient-to-t from-cocoa/65 via-transparent to-cocoa/25" />
-        <Link to={`/packs/${subPack.pack.slug}`} className="absolute left-4 top-4 flex h-11 w-11 items-center justify-center rounded-full bg-white/90 text-cocoa shadow-sm backdrop-blur" aria-label={`Volver a ${subPack.pack.name}`}>
+        <Link to={backTo} className="absolute left-4 top-4 flex h-11 w-11 items-center justify-center rounded-full bg-white/90 text-cocoa shadow-sm backdrop-blur" aria-label={backLabel}>
           <Icon name="arrow-left" size={19} />
         </Link>
-        <span className="absolute bottom-5 left-5 rounded-full bg-white/90 px-4 py-2 text-xs font-bold text-cocoa backdrop-blur">{subPack.pack.name}</span>
+        <span className="absolute bottom-5 left-5 rounded-full bg-white/90 px-4 py-2 text-xs font-bold text-cocoa backdrop-blur">
+          {isPersonal ? "Plan personalizado" : subPack.pack.name}
+        </span>
       </div>
 
       <div className="px-1 pt-6">
@@ -67,9 +73,9 @@ export default function SubPackDetailPage() {
             <p className="mt-0.5 text-xs font-bold sm:text-sm">{subPack.daysPerWeek} días</p>
           </div>
           <div className="px-2 text-center">
-            <p className="mx-auto mb-1 flex h-[18px] items-center justify-center text-lg font-bold text-coral">$</p>
-            <p className="text-[10px] text-cream-muted">Precio de referencia</p>
-            <div className="mt-0.5 text-xs sm:text-base"><PriceTag amount={subPack.price} /></div>
+            <p className="mx-auto mb-1 flex h-[18px] items-center justify-center text-lg font-bold text-coral">{isPersonal ? "★" : "$"}</p>
+            <p className="text-[10px] text-cream-muted">{isPersonal ? "Tipo de plan" : "Precio de referencia"}</p>
+            <p className="mt-0.5 text-xs font-bold sm:text-sm">{isPersonal ? "A medida" : <PriceTag amount={subPack.price} />}</p>
           </div>
         </div>
 
@@ -92,6 +98,8 @@ export default function SubPackDetailPage() {
         <div className="mt-8">
           {owned ? (
             <a href="#rutinas" className="btn-primary w-full">Ver mis rutinas <Icon name="arrow-right" size={18} /></a>
+          ) : isPersonal ? (
+            <p className="card p-4 text-center text-sm text-cream-muted">Este plan personalizado no está activo en tu cuenta.</p>
           ) : user ? (
             <Link to={`/checkout/${subPack.id}`} className="btn-primary w-full">
               {PAYMENTS_ENABLED ? "Quiero este pack" : "Coordinar mi pack"} <Icon name="arrow-right" size={18} />
@@ -99,7 +107,7 @@ export default function SubPackDetailPage() {
           ) : (
             <Link to="/ingresar" state={{ from: `/sub-packs/${id}` }} className="btn-primary w-full">Iniciar sesión <Icon name="arrow-right" size={18} /></Link>
           )}
-          {owned && <p className="mt-3 flex items-center justify-center gap-1.5 text-xs font-semibold text-moss"><Icon name="check" size={15} /> Este pack ya está activo en tu cuenta</p>}
+          {owned && <p className="mt-3 flex items-center justify-center gap-1.5 text-xs font-semibold text-moss"><Icon name="check" size={15} /> {isPersonal ? "Este plan personalizado está activo en tu cuenta" : "Este pack ya está activo en tu cuenta"}</p>}
         </div>
 
         <section id="rutinas" className="mt-10 scroll-mt-24">

@@ -34,7 +34,7 @@ exports.getPackBySlug = async (req, res) => {
 // Si el usuario ya lo tiene activo, se marca owned=true para que el front muestre los videos.
 exports.getSubPack = async (req, res) => {
   const subPack = await SubPack.findOne({
-    where: { id: req.params.id, isPublished: true },
+    where: { id: req.params.id },
     include: [
       { model: Pack, as: "pack" },
       { model: Routine, as: "routines", separate: true, order: [["order", "ASC"]] },
@@ -49,8 +49,13 @@ exports.getSubPack = async (req, res) => {
     });
     owned = !!activation;
   }
+  // Los packs publicados se pueden ver con la vista previa; los planes privados
+  // (por ejemplo el plan personalizado de una clienta) solo los ve su dueña.
+  if (!subPack.isPublished && !owned) return res.status(404).json({ error: "No encontrado" });
 
   const data = subPack.toJSON();
+  // Las rutinas deshabilitadas no se muestran a las clientas.
+  data.routines = (data.routines || []).filter((routine) => routine.isActive !== false);
   // Si no tiene el pack, no mandamos la URL real del video para no filtrarla.
   // Excepcion: la rutina con order === 1 es "Dia 1 gratis" (preview): pasa con su
   // videoUrl real y marcada con isPreview para que el front la muestre distinta.
@@ -70,15 +75,19 @@ exports.getRoutine = async (req, res) => {
   const routine = await Routine.findByPk(req.params.id, {
     include: [{ model: SubPack, as: "subPack", include: [{ model: Pack, as: "pack" }] }],
   });
-  if (!routine) return res.status(404).json({ error: "No encontrada" });
+  if (!routine || routine.isActive === false) return res.status(404).json({ error: "Rutina no disponible" });
 
   const activation = await UserPack.findOne({
     where: { userId: req.user.id, subPackId: routine.subPackId, active: true },
   });
   // Dia 1 (order === 1) es vista previa gratis: se reproduce con cuenta aunque
   // no haya comprado el pack (consistente con la regla del contenido gratuito).
-  if (!activation && routine.order !== 1) {
-    return res.status(403).json({ error: "Todavía no compraste este pack" });
+  // Los planes privados (no publicados) siempre requieren el pack activo.
+  if (!activation) {
+    const isPublicPreview = routine.order === 1 && routine.subPack?.isPublished === true;
+    if (!isPublicPreview) {
+      return res.status(403).json({ error: "Todavía no compraste este pack" });
+    }
   }
 
   res.json({ routine });

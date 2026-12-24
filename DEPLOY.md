@@ -49,6 +49,8 @@ npm run migrate:status
 npm run migrate
 ```
 
+> La migración `20261224000000-add-personalized-packs-and-routine-active.js` agrega columnas nuevas (`packs.isPersonalized`, `packs.ownerUserId`, `routines.isActive`) y es **obligatoria** antes de desplegar el backend con planes personalizados privados y rutinas habilitadas/deshabilitadas. Es aditiva y no borra datos.
+
 En una base Neon existente, la migración inicial puede estar marcada como aplicada; ver `backend/MIGRATIONS.md`. Si la tabla `coupons` no existe, hay que correr la migración correspondiente.
 
 ### Hosts de Neon

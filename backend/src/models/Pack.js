@@ -9,6 +9,9 @@ const Pack = sequelize.define("Pack", {
   description: { type: DataTypes.TEXT, allowNull: true },
   coverImageUrl: { type: DataTypes.STRING, allowNull: true },
   isPublished: { type: DataTypes.BOOLEAN, defaultValue: false },
+  // Plan privado de una clienta: un solo pack personalizado por usuaria (ownerUserId).
+  isPersonalized: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+  ownerUserId: { type: DataTypes.UUID, allowNull: true },
   order: { type: DataTypes.INTEGER, defaultValue: 0 },
 }, {
   tableName: "packs",
