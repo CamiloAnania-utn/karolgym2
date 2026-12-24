@@ -19,7 +19,6 @@ export default function ProfilePage() {
   const [notif, setNotif] = useState(null);
   const [saved, setSaved] = useState(false);
   const [activePacks, setActivePacks] = useState([]);
-  const [summary, setSummary] = useState({ totalCompleted: 0, weekStreak: 0 });
   const [nextRoutine, setNextRoutine] = useState(null);
   const [passwordForm, setPasswordForm] = useState({ currentPassword: "", newPassword: "", confirm: "" });
   const [passwordSaving, setPasswordSaving] = useState(false);
@@ -61,7 +60,6 @@ export default function ProfilePage() {
       setNotif(res.data.notificationSetting);
     }).catch(() => {});
     api.get("/cuenta/packs-activos").then((res) => setActivePacks(res.data.activePacks)).catch(() => {});
-    api.get("/cuenta/progreso").then((res) => setSummary(res.data)).catch(() => {});
     api.get("/cuenta/siguiente-rutina").then((res) => setNextRoutine(res.data.routine)).catch(() => {});
   }, []);
 
@@ -147,28 +145,6 @@ export default function ProfilePage() {
             <Link to={activePacks.length ? "/cuenta/packs" : "/packs"} className="btn-primary shrink-0">{activePacks.length ? "Ver mis packs" : "Explorar packs"}</Link>
           </div>
         )}
-      </section>
-
-      <section className="grid grid-cols-3 gap-2 sm:gap-4" aria-label="Resumen de actividad">
-        {[
-          { value: activePacks.length, label: "Packs activos", icon: "pack", to: "/cuenta/packs" },
-          { value: summary.totalCompleted, label: "Entrenamientos", icon: "check", to: "/cuenta/historial#historial" },
-          { value: summary.weekStreak, label: "Semanas seguidas", icon: "flame", to: "/cuenta/historial#actividad" },
-        ].map((stat) => (
-          <Link
-            key={stat.label}
-            to={stat.to}
-            aria-label={`${stat.label}: ${stat.value}. Ver detalle`}
-            className="card group p-3 text-center shadow-none transition-all hover:-translate-y-0.5 hover:border-coral/40 hover:shadow-soft sm:p-5"
-          >
-            <Icon name={stat.icon} size={18} className="mx-auto mb-2 text-coral" />
-            <p className="font-display text-2xl font-extrabold sm:text-3xl">{stat.value}</p>
-            <p className="mt-1 text-[10px] leading-tight text-cream-muted sm:text-xs">{stat.label}</p>
-            <span className="mt-2 inline-flex items-center gap-0.5 text-[9px] font-bold text-coral sm:text-[10px]">
-              Ver detalle <Icon name="chevron-right" size={11} className="transition-transform group-hover:translate-x-0.5" />
-            </span>
-          </Link>
-        ))}
       </section>
 
       <section>
