@@ -16,7 +16,6 @@ export default function ProfilePage() {
   const { setUser } = useAuth();
   const [profile, setProfile] = useState(null);
   const [form, setForm] = useState({ name: "", phone: "" });
-  const [notif, setNotif] = useState(null);
   const [saved, setSaved] = useState(false);
   const [activePacks, setActivePacks] = useState([]);
   const [nextRoutine, setNextRoutine] = useState(null);
@@ -57,7 +56,6 @@ export default function ProfilePage() {
     api.get("/cuenta/perfil").then((res) => {
       setProfile(res.data.user);
       setForm({ name: res.data.user.name, phone: res.data.user.phone || "" });
-      setNotif(res.data.notificationSetting);
     }).catch(() => {});
     api.get("/cuenta/packs-activos").then((res) => setActivePacks(res.data.activePacks)).catch(() => {});
     api.get("/cuenta/siguiente-rutina").then((res) => setNextRoutine(res.data.routine)).catch(() => {});
@@ -85,17 +83,6 @@ export default function ProfilePage() {
     setUser((current) => ({ ...current, ...res.data.user }));
     setSaved(true);
     setTimeout(() => setSaved(false), 1500);
-  }
-
-  async function saveNotif(field, value) {
-    const previous = notif;
-    const updated = { ...notif, [field]: value };
-    setNotif(updated);
-    try {
-      await api.put("/cuenta/notificaciones", updated);
-    } catch {
-      setNotif(previous);
-    }
   }
 
   const firstName = profile?.name?.split(" ")[0] || "Hola";
@@ -181,7 +168,7 @@ export default function ProfilePage() {
 
       <details className="card group overflow-hidden shadow-none">
         <summary className="flex cursor-pointer list-none items-center justify-between p-5 font-display text-lg font-bold">
-          <span className="flex items-center gap-3"><Icon name="settings" className="text-coral" /> Perfil y recordatorios</span>
+          <span className="flex items-center gap-3"><Icon name="settings" className="text-coral" /> Perfil y contraseña</span>
           <Icon name="chevron-down" className="text-cream-muted transition-transform group-open:rotate-180" />
         </summary>
         <div className="space-y-8 border-t border-ink-line p-5 sm:p-6">
@@ -251,20 +238,6 @@ export default function ProfilePage() {
               {passwordSaving ? "Actualizando..." : "Actualizar contraseña"}
             </button>
           </form>
-          {notif && (
-            <div className="space-y-3">
-              <h3 className="font-display text-base font-bold">Recordatorios</h3>
-              {[
-                ["nightBeforeReminder", "La noche anterior", "Mañana entrenás 💪"],
-                ["sameDayReminder", "El mismo día", "Hoy toca entrenar 🧡"],
-              ].map(([field, title, text]) => (
-                <label key={field} className="flex cursor-pointer items-center justify-between gap-4 rounded-2xl bg-ink p-4">
-                  <span><span className="block text-sm font-bold">{title}</span><span className="mt-1 block text-xs text-cream-muted">{text}</span></span>
-                  <input type="checkbox" checked={notif[field]} onChange={(event) => saveNotif(field, event.target.checked)} className="h-5 w-5 accent-coral" />
-                </label>
-              ))}
-            </div>
-          )}
         </div>
       </details>
     </div>

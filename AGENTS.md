@@ -300,6 +300,6 @@ npm run preview           # Servir el build localmente
 - Mercado Pago y su webhook aún no están integrados; las transferencias dependen de revisión manual. El aviso de transferencia se registra con `transferSentAt` aunque no se adjunte comprobante.
 - Videos, imágenes y comprobantes se almacenan como URLs; no existe todavía subida de archivos.
 - El calendario agrupa rutinas activas, pero todavía no asigna automáticamente entrenamientos a fechas.
-- Las preferencias de notificaciones se guardan, pero no hay envío real de emails o push.
+- Las preferencias de notificaciones se guardan en el backend, pero no hay envío real de emails o push; la sección de recordatorios ya no se muestra en Mi espacio.
 - Las métricas de caminatas se estiman desde el tiempo transcurrido; no hay medición GPS o de sensores.
 - El aviso sonoro/vibración del descanso funciona con la pestaña activa; en segundo plano depende del navegador.
