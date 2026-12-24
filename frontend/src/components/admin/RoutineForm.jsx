@@ -1,8 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Icon from "../Icon";
 import {
-  CATEGORY_OPTIONS,
-  DURATION_OPTIONS,
   EQUIPMENT_OPTIONS,
   EXERCISE_CATEGORIES,
   LEVEL_OPTIONS,
@@ -14,13 +12,24 @@ function normalizeText(value) {
   return String(value || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 }
 
-function normalizeOrder(order) {
-  if (order === "" || order === null || order === undefined) return undefined;
-  return Number(order);
-}
-
 function formErrorMessage(err, fallback) {
   return err?.response?.data?.error || fallback;
+}
+
+function parseEquipment(value) {
+  const text = String(value || "").trim();
+  if (!text) return [];
+  const tokens = text.split(/\s*\+\s*/).map((token) => token.trim()).filter(Boolean);
+  const result = [];
+  for (const token of tokens) {
+    if (normalizeText(token) === "sin elementos") return ["Sin elementos"];
+    const preset = EQUIPMENT_OPTIONS.find((option) => normalizeText(option) === normalizeText(token));
+    const item = preset || token;
+    if (!result.some((existing) => normalizeText(existing) === normalizeText(item))) {
+      result.push(item);
+    }
+  }
+  return result;
 }
 
 function useFormSubmit(onSave, buildPayload) {
@@ -43,7 +52,7 @@ function useFormSubmit(onSave, buildPayload) {
   return { saving, error, handleSubmit };
 }
 
-function ChipGroup({ options, value, onChange, allowCustom = true, customPlaceholder = "Personalizado", customInputProps = {} }) {
+function SingleChipGroup({ options, value, onChange, allowCustom = true, customPlaceholder = "Personalizado" }) {
   const [customMode, setCustomMode] = useState(false);
   const isPreset = options.includes(value);
   const showCustom = customMode || (!!value && !isPreset);
@@ -62,17 +71,20 @@ function ChipGroup({ options, value, onChange, allowCustom = true, customPlaceho
               key={option}
               type="button"
               aria-pressed={active}
+              aria-label={active ? `Quitar ${option}` : option}
+              title={active ? "Tocá para quitar" : undefined}
               onClick={() => {
                 setCustomMode(false);
-                onChange(option);
+                onChange(active ? "" : option);
               }}
-              className={`rounded-full border px-3 py-1.5 text-xs font-bold transition-all duration-200 active:scale-95 ${
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition-all duration-200 active:scale-95 ${
                 active
                   ? "border-coral bg-coral text-white shadow-sm"
                   : "border-ink-line bg-ink-surface text-cream-muted hover:border-coral/40 hover:text-coral"
               }`}
             >
               {option}
+              {active && <Icon name="x" size={11} />}
             </button>
           );
         })}
@@ -83,7 +95,7 @@ function ChipGroup({ options, value, onChange, allowCustom = true, customPlaceho
             onClick={() => {
               if (showCustom) {
                 setCustomMode(false);
-                onChange("");
+                if (!isPreset) onChange("");
               } else {
                 setCustomMode(true);
                 onChange("");
@@ -100,14 +112,169 @@ function ChipGroup({ options, value, onChange, allowCustom = true, customPlaceho
         )}
       </div>
       {showCustom && (
-        <input
-          className="input mt-2 animate-fade-in !py-2 text-sm"
-          aria-label={customPlaceholder}
-          placeholder={customPlaceholder}
-          value={isPreset ? "" : value}
-          onChange={(event) => onChange(event.target.value)}
-          {...customInputProps}
-        />
+        <div className="mt-2 flex items-center gap-2 animate-fade-in">
+          <input
+            className="input !py-2 text-sm"
+            aria-label={customPlaceholder}
+            placeholder={customPlaceholder}
+            value={isPreset ? "" : value}
+            onChange={(event) => onChange(event.target.value)}
+          />
+          {!isPreset && value && (
+            <button
+              type="button"
+              onClick={() => {
+                setCustomMode(false);
+                onChange("");
+              }}
+              aria-label="Borrar valor personalizado"
+              title="Borrar"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-ink-line text-cream-muted transition-colors hover:border-coral/40 hover:text-coral"
+            >
+              <Icon name="x" size={15} />
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function MultiChipGroup({ options, selected, onChange, allowCustom = true, customPlaceholder = "Elementos personalizados" }) {
+  const [customMode, setCustomMode] = useState(false);
+  const [customValue, setCustomValue] = useState("");
+  const [customError, setCustomError] = useState("");
+  const hasNone = selected.includes("Sin elementos");
+  const customSelected = selected.filter((item) => !options.includes(item));
+
+  function toggleOption(option) {
+    setCustomError("");
+    if (option === "Sin elementos") {
+      onChange(hasNone ? [] : ["Sin elementos"]);
+      return;
+    }
+    const withoutNone = selected.filter((item) => item !== "Sin elementos");
+    const active = withoutNone.includes(option);
+    onChange(active ? withoutNone.filter((item) => item !== option) : [...withoutNone, option]);
+  }
+
+  function addCustom() {
+    const value = customValue.trim();
+    if (!value) return;
+    if (value.length > 60) {
+      setCustomError("El elemento no puede superar los 60 caracteres.");
+      return;
+    }
+    if (selected.some((item) => normalizeText(item) === normalizeText(value))) {
+      setCustomError("Ese elemento ya está agregado.");
+      return;
+    }
+    onChange([...selected.filter((item) => item !== "Sin elementos"), value]);
+    setCustomValue("");
+    setCustomMode(false);
+    setCustomError("");
+  }
+
+  return (
+    <div>
+      <div className="flex flex-wrap gap-2">
+        {options.map((option) => {
+          const active = option === "Sin elementos" ? hasNone : !hasNone && selected.includes(option);
+          return (
+            <button
+              key={option}
+              type="button"
+              aria-pressed={active}
+              aria-label={active ? `Quitar ${option}` : option}
+              title={active ? "Tocá para quitar" : undefined}
+              onClick={() => toggleOption(option)}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition-all duration-200 active:scale-95 ${
+                active
+                  ? "border-coral bg-coral text-white shadow-sm"
+                  : "border-ink-line bg-ink-surface text-cream-muted hover:border-coral/40 hover:text-coral"
+              }`}
+            >
+              {option}
+              {active && option !== "Sin elementos" && <Icon name="x" size={11} />}
+            </button>
+          );
+        })}
+        {customSelected.map((item) => (
+          <button
+            key={item}
+            type="button"
+            aria-pressed="true"
+            aria-label={`Quitar ${item}`}
+            title="Tocá para quitar"
+            onClick={() => onChange(selected.filter((current) => current !== item))}
+            className="inline-flex items-center gap-1.5 rounded-full border border-coral bg-coral px-3 py-1.5 text-xs font-bold text-white shadow-sm transition-all duration-200 active:scale-95"
+          >
+            {item}
+            <Icon name="x" size={11} />
+          </button>
+        ))}
+        {allowCustom && (
+          <button
+            type="button"
+            aria-pressed={customMode}
+            onClick={() => {
+              setCustomMode((current) => !current);
+              setCustomError("");
+              setCustomValue("");
+            }}
+            className={`rounded-full border border-dashed px-3 py-1.5 text-xs font-bold transition-all duration-200 active:scale-95 ${
+              customMode
+                ? "border-coral text-coral"
+                : "border-ink-line text-cream-muted hover:border-coral/40 hover:text-coral"
+            }`}
+          >
+            + Otro
+          </button>
+        )}
+      </div>
+      {customMode && (
+        <div className="mt-2 animate-fade-in">
+          <div className="flex items-center gap-2">
+            <input
+              className="input flex-1 !py-2 text-sm"
+              maxLength={60}
+              aria-label={customPlaceholder}
+              placeholder={customPlaceholder}
+              value={customValue}
+              onChange={(event) => {
+                setCustomError("");
+                setCustomValue(event.target.value);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  addCustom();
+                }
+              }}
+            />
+            <button
+              type="button"
+              onClick={addCustom}
+              disabled={!customValue.trim()}
+              className="btn-secondary !min-h-0 shrink-0 !rounded-2xl !px-3 !py-2 text-xs"
+            >
+              <Icon name="plus" size={14} /> Agregar
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setCustomMode(false);
+                setCustomValue("");
+                setCustomError("");
+              }}
+              aria-label="Cerrar elemento personalizado"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-ink-line text-cream-muted transition-colors hover:border-coral/40 hover:text-coral"
+            >
+              <Icon name="x" size={15} />
+            </button>
+          </div>
+          {customError && <p role="alert" className="mt-2 text-xs font-semibold text-coral-dim">{customError}</p>}
+        </div>
       )}
     </div>
   );
@@ -117,22 +284,27 @@ export default function RoutineForm({ initial, nextOrder, onSave, onCancel }) {
   const isNew = !initial;
   const suggestedOrder = Number.isFinite(Number(nextOrder)) && Number(nextOrder) > 0 ? Number(nextOrder) : "";
   const suggestedTitle = suggestedOrder ? `Día ${suggestedOrder}` : "Día 1";
-  const uid = initial?.id || "new";
+  const exerciseKeyCounter = useRef(0);
+  const listRef = useRef(null);
+  const dragRef = useRef(null);
+  const makeExerciseKey = () => {
+    exerciseKeyCounter.current += 1;
+    return `exercise-${exerciseKeyCounter.current}`;
+  };
 
-  const [titleTouched, setTitleTouched] = useState(!isNew);
   const [customError, setCustomError] = useState("");
-  const [form, setForm] = useState({
+  const [draggingKey, setDraggingKey] = useState(null);
+  const [dragOffset, setDragOffset] = useState(0);
+  const [dragTargetIndex, setDragTargetIndex] = useState(null);
+  const [dragSettling, setDragSettling] = useState(false);
+  const [form, setForm] = useState(() => ({
     title: initial?.title || suggestedTitle,
-    videoUrl: initial?.videoUrl || "",
-    description: initial?.description || "",
-    durationMinutes: String(initial?.durationMinutes ?? 45),
-    equipment: initial?.equipment || "Mancuernas + colchoneta",
-    level: initial?.level || "Inicial",
-    objective: initial?.objective || "Full Body",
-    order: initial?.order ?? "",
-    categories: Array.isArray(initial?.categories) ? initial.categories : [],
+    equipment: parseEquipment(isNew ? "Mancuernas + colchoneta" : initial?.equipment),
+    level: isNew ? "Inicial" : (initial?.level || ""),
+    objective: isNew ? "Full Body" : (initial?.objective || ""),
     exercises: Array.isArray(initial?.exercises)
       ? initial.exercises.map((exercise) => ({
+          _key: makeExerciseKey(),
           name: exercise.name || "",
           sets: Number(exercise.sets) || 4,
           videoUrl: exercise.videoUrl || "",
@@ -141,30 +313,152 @@ export default function RoutineForm({ initial, nextOrder, onSave, onCancel }) {
     exerciseCategory: "Todos",
     customName: "",
     customSets: 3,
-    showAdvanced: false,
-  });
-  const { saving, error, handleSubmit } = useFormSubmit(onSave, () => {
-    const payload = {
-      title: form.title.trim() || (form.order !== "" ? `Día ${form.order}` : suggestedTitle),
-      videoUrl: form.videoUrl.trim(),
-      description: form.description.trim(),
-      durationMinutes: form.durationMinutes === "" ? undefined : Number(form.durationMinutes),
-      equipment: form.equipment.trim(),
-      level: form.level.trim(),
-      objective: form.objective.trim(),
-      categories: form.categories.length ? form.categories : (form.objective.trim() ? [form.objective.trim()] : []),
-      exercises: form.exercises.map((exercise) => ({
-        name: exercise.name.trim(),
-        sets: Number(exercise.sets),
-        ...(exercise.videoUrl?.trim() ? { videoUrl: exercise.videoUrl.trim() } : {}),
-      })),
+  }));
+  const { saving, error, handleSubmit } = useFormSubmit(onSave, () => ({
+    title: form.title.trim() || suggestedTitle,
+    equipment: form.equipment.join(" + "),
+    level: form.level.trim(),
+    objective: form.objective.trim(),
+    exercises: form.exercises.map((exercise) => ({
+      name: exercise.name.trim(),
+      sets: Number(exercise.sets),
+      ...(exercise.videoUrl?.trim() ? { videoUrl: exercise.videoUrl.trim() } : {}),
+    })),
+  }));
+
+  function clearDragListeners() {
+    const drag = dragRef.current;
+    if (!drag) return;
+    window.removeEventListener("pointermove", drag.onMove);
+    window.removeEventListener("pointerup", drag.onEnd);
+    window.removeEventListener("pointercancel", drag.onEnd);
+    try {
+      drag.captureTarget?.releasePointerCapture?.(drag.pointerId);
+    } catch {
+      // El puntero pudo liberarse solo.
+    }
+    document.body.style.userSelect = "";
+    document.body.style.webkitUserSelect = "";
+    if (document.body.style.cursor === "grabbing") document.body.style.cursor = "";
+  }
+
+  function cancelDrag() {
+    clearDragListeners();
+    dragRef.current = null;
+    setDraggingKey(null);
+    setDragTargetIndex(null);
+    setDragOffset(0);
+    setDragSettling(false);
+  }
+
+  useEffect(() => () => clearDragListeners(), []);
+
+  // Evita que las filas animen su transform mientras se reacomoda el DOM al soltar.
+  useEffect(() => {
+    if (!dragSettling) return undefined;
+    let secondFrame = null;
+    const firstFrame = window.requestAnimationFrame(() => {
+      secondFrame = window.requestAnimationFrame(() => setDragSettling(false));
+    });
+    return () => {
+      window.cancelAnimationFrame(firstFrame);
+      if (secondFrame !== null) window.cancelAnimationFrame(secondFrame);
     };
-    if (payload.durationMinutes === undefined || Number.isNaN(payload.durationMinutes)) delete payload.durationMinutes;
-    const order = normalizeOrder(form.order);
-    if (order === undefined) delete payload.order;
-    else payload.order = order;
-    return payload;
-  });
+  }, [dragSettling]);
+
+  function reorderExercise(fromIndex, toIndex) {
+    setForm((current) => {
+      if (toIndex < 0 || toIndex >= current.exercises.length || fromIndex === toIndex) return current;
+      const next = [...current.exercises];
+      const [moved] = next.splice(fromIndex, 1);
+      if (!moved) return current;
+      next.splice(toIndex, 0, moved);
+      return { ...current, exercises: next };
+    });
+  }
+
+  function startExerciseDrag(event, index, exercise) {
+    if (event.button !== undefined && event.button !== 0) return;
+    if (form.exercises.length < 2) return;
+    const list = listRef.current;
+    if (!list) return;
+    const rows = Array.from(list.children);
+    if (rows.length !== form.exercises.length) return;
+    event.preventDefault();
+
+    const rects = rows.map((row) => {
+      const rect = row.getBoundingClientRect();
+      return { top: rect.top, bottom: rect.bottom, height: rect.height, center: rect.top + rect.height / 2 };
+    });
+    const gap = rows.length > 1 ? Math.max(0, rects[1].top - rects[0].bottom) : 8;
+    const handle = event.currentTarget;
+    const drag = {
+      pointerId: event.pointerId,
+      captureTarget: handle,
+      fromIndex: index,
+      targetIndex: index,
+      startY: event.clientY,
+      rects,
+      gap,
+      rowHeight: rects[index]?.height || rows[index]?.offsetHeight || 0,
+      onMove: null,
+      onEnd: null,
+    };
+
+    drag.onMove = (moveEvent) => {
+      if (moveEvent.pointerId !== drag.pointerId) return;
+      if (moveEvent.cancelable) moveEvent.preventDefault();
+      const deltaY = moveEvent.clientY - drag.startY;
+      setDragOffset(deltaY);
+      const draggedCenter = drag.rects[drag.fromIndex].center + deltaY;
+      let target = drag.fromIndex;
+      for (let i = 0; i < drag.rects.length; i += 1) {
+        if (i === drag.fromIndex) continue;
+        if (i < drag.fromIndex && draggedCenter < drag.rects[i].center) {
+          target = Math.min(target, i);
+        } else if (i > drag.fromIndex && draggedCenter > drag.rects[i].center) {
+          target = Math.max(target, i);
+        }
+      }
+      if (target !== drag.targetIndex) {
+        drag.targetIndex = target;
+        setDragTargetIndex(target);
+      }
+    };
+
+    drag.onEnd = (endEvent) => {
+      if (endEvent.pointerId !== drag.pointerId) return;
+      if (endEvent.type === "pointercancel") {
+        cancelDrag();
+        return;
+      }
+      const { fromIndex, targetIndex } = drag;
+      clearDragListeners();
+      dragRef.current = null;
+      const moved = fromIndex !== targetIndex;
+      if (moved) setDragSettling(true);
+      setDraggingKey(null);
+      setDragTargetIndex(null);
+      setDragOffset(0);
+      if (moved) reorderExercise(fromIndex, targetIndex);
+    };
+
+    dragRef.current = drag;
+    try {
+      handle.setPointerCapture?.(event.pointerId);
+    } catch {
+      // Sin captura igual funcionan los listeners de window.
+    }
+    window.addEventListener("pointermove", drag.onMove, { passive: false });
+    window.addEventListener("pointerup", drag.onEnd);
+    window.addEventListener("pointercancel", drag.onEnd);
+    document.body.style.userSelect = "none";
+    document.body.style.webkitUserSelect = "none";
+    document.body.style.cursor = "grabbing";
+    setDraggingKey(exercise._key);
+    setDragTargetIndex(index);
+    setDragOffset(0);
+  }
 
   function toggleRecommended(exercise) {
     setCustomError("");
@@ -179,7 +473,7 @@ export default function RoutineForm({ initial, nextOrder, onSave, onCancel }) {
       }
       return {
         ...current,
-        exercises: [...current.exercises, { name: exercise.name, sets: exercise.sets }],
+        exercises: [...current.exercises, { _key: makeExerciseKey(), name: exercise.name, sets: exercise.sets }],
       };
     });
   }
@@ -232,24 +526,7 @@ export default function RoutineForm({ initial, nextOrder, onSave, onCancel }) {
     setForm((current) => ({
       ...current,
       customName: "",
-      exercises: [...current.exercises, { name, sets }],
-    }));
-  }
-
-  function toggleCategory(category) {
-    setForm((current) => ({
-      ...current,
-      categories: current.categories.includes(category)
-        ? current.categories.filter((item) => item !== category)
-        : [...current.categories, category],
-    }));
-  }
-
-  function updateOrder(value) {
-    setForm((current) => ({
-      ...current,
-      order: value,
-      title: !titleTouched && value !== "" ? `Día ${value}` : current.title,
+      exercises: [...current.exercises, { _key: makeExerciseKey(), name, sets }],
     }));
   }
 
@@ -269,7 +546,12 @@ export default function RoutineForm({ initial, nextOrder, onSave, onCancel }) {
         exercises: visibleRecommended.filter((exercise) => exercise.category === category),
       })).filter((group) => group.exercises.length > 0)
     : [{ category: form.exerciseCategory, exercises: visibleRecommended }];
-  const categoryOptions = [...new Set([...CATEGORY_OPTIONS, ...form.categories])];
+
+  const draggingIndex = draggingKey
+    ? form.exercises.findIndex((exercise) => exercise._key === draggingKey)
+    : -1;
+  const dragRowHeight = dragRef.current?.rowHeight || 0;
+  const dragGap = dragRef.current?.gap ?? 8;
 
   function renderRecommendedExercise(exercise) {
     const active = selectedNames.has(normalizeText(exercise.name));
@@ -308,7 +590,7 @@ export default function RoutineForm({ initial, nextOrder, onSave, onCancel }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="font-display text-lg font-extrabold">{isNew ? `Nueva rutina · ${form.title || suggestedTitle}` : `Editar ${initial.title}`}</p>
-          <p className="mt-0.5 text-xs text-cream-muted">Armá la lista con los ejercicios recomendados o creá uno personalizado.</p>
+          <p className="mt-0.5 text-xs text-cream-muted">Armá la lista con los ejercicios recomendados o agregá uno nuevo.</p>
         </div>
         <label className="w-full sm:w-52">
           <span className="label !mb-1 text-xs">Título del día</span>
@@ -317,10 +599,7 @@ export default function RoutineForm({ initial, nextOrder, onSave, onCancel }) {
             className="input !py-2 text-sm"
             placeholder="Ej: Día 1"
             value={form.title}
-            onChange={(event) => {
-              setTitleTouched(true);
-              setForm({ ...form, title: event.target.value });
-            }}
+            onChange={(event) => setForm({ ...form, title: event.target.value })}
           />
         </label>
       </div>
@@ -329,7 +608,10 @@ export default function RoutineForm({ initial, nextOrder, onSave, onCancel }) {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <p className="text-xs font-extrabold uppercase tracking-wide text-coral">Ejercicios y series</p>
-            <p className="mt-0.5 text-[10px] text-cream-muted">Se precargan en el modo entreno de la usuaria.</p>
+            <p className="mt-0.5 text-[10px] text-cream-muted">
+              Se precargan en el modo entreno de la usuaria.
+              {form.exercises.length > 1 ? " Arrastrá el ícono de puntos para cambiar el orden." : ""}
+            </p>
           </div>
           <span className="badge border-ink-line bg-ink-surface text-cream-muted">
             {form.exercises.length} {form.exercises.length === 1 ? "ejercicio" : "ejercicios"} · {totalSets} series
@@ -338,70 +620,121 @@ export default function RoutineForm({ initial, nextOrder, onSave, onCancel }) {
 
         {form.exercises.length === 0 ? (
           <p className="mt-3 rounded-xl bg-ink-surface px-3 py-2 text-xs text-cream-muted">
-            Todavía no hay ejercicios. Elegí ejercicios recomendados abajo o creá uno personalizado.
+            Todavía no hay ejercicios. Elegí ejercicios recomendados abajo o agregá uno nuevo.
           </p>
         ) : (
-          <ol className="mt-3 space-y-2">
-            {form.exercises.map((exercise, index) => (
-              <li
-                key={`${exercise.name}-${index}`}
-                className="animate-pop-in rounded-2xl border border-ink-line bg-ink-surface px-3 py-2"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex min-w-0 flex-1 items-center gap-2">
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-coral/10 text-[11px] font-bold text-coral">
-                      {index + 1}
-                    </span>
-                    <p className="truncate text-sm font-semibold">{exercise.name}</p>
+          <ol ref={listRef} className={`mt-3 space-y-2 ${draggingIndex !== -1 ? "select-none" : ""}`}>
+            {form.exercises.map((exercise, index) => {
+              const isDragging = index === draggingIndex;
+              let shiftY = 0;
+              if (!isDragging && draggingIndex !== -1 && dragTargetIndex !== null) {
+                if (draggingIndex < dragTargetIndex && index > draggingIndex && index <= dragTargetIndex) {
+                  shiftY = -(dragRowHeight + dragGap);
+                } else if (dragTargetIndex < draggingIndex && index >= dragTargetIndex && index < draggingIndex) {
+                  shiftY = dragRowHeight + dragGap;
+                }
+              }
+              const rowStyle = isDragging
+                ? {
+                    transform: `translate3d(0, ${dragOffset}px, 0) scale(1.015)`,
+                    transition: "none",
+                    zIndex: 40,
+                    position: "relative",
+                  }
+                : {
+                    transform: shiftY ? `translate3d(0, ${shiftY}px, 0)` : undefined,
+                    transition: dragSettling ? "none" : "transform 220ms cubic-bezier(0.22, 1, 0.36, 1)",
+                    zIndex: 0,
+                  };
+              return (
+                <li
+                  key={exercise._key}
+                  style={rowStyle}
+                  className={`animate-pop-in rounded-2xl border px-3 py-2 will-change-transform ${
+                    isDragging
+                      ? "border-coral/50 bg-ink-surface shadow-float"
+                      : "border-ink-line bg-ink-surface"
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={form.exercises.length < 2}
+                        onPointerDown={(event) => startExerciseDrag(event, index, exercise)}
+                        onKeyDown={(event) => {
+                          if (event.key === "ArrowUp") {
+                            event.preventDefault();
+                            reorderExercise(index, index - 1);
+                          } else if (event.key === "ArrowDown") {
+                            event.preventDefault();
+                            reorderExercise(index, index + 1);
+                          }
+                        }}
+                        aria-label={`Reordenar ${exercise.name}. Arrastrá desde acá o usá las flechas arriba y abajo.`}
+                        title="Arrastrá para cambiar el orden"
+                        className={`flex h-7 w-7 shrink-0 touch-none select-none items-center justify-center rounded-lg transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral disabled:cursor-default disabled:opacity-35 ${
+                          isDragging
+                            ? "cursor-grabbing text-coral"
+                            : "cursor-grab text-cream-muted hover:bg-ink-raised hover:text-coral"
+                        }`}
+                      >
+                        <Icon name="grip" size={16} />
+                      </button>
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-coral/10 text-[11px] font-bold text-coral">
+                        {index + 1}
+                      </span>
+                      <p className="truncate text-sm font-semibold">{exercise.name}</p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => changeSets(index, -1)}
+                        disabled={Number(exercise.sets) <= 1}
+                        aria-label={`Restar una serie a ${exercise.name}`}
+                        className="flex h-7 w-7 items-center justify-center rounded-lg border border-ink-line text-sm font-bold text-cream-muted transition-colors hover:border-coral hover:text-coral disabled:opacity-40"
+                      >
+                        −
+                      </button>
+                      <span className="min-w-[62px] text-center text-xs font-bold text-cream">
+                        {exercise.sets} {Number(exercise.sets) === 1 ? "serie" : "series"}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => changeSets(index, 1)}
+                        disabled={Number(exercise.sets) >= 20}
+                        aria-label={`Sumar una serie a ${exercise.name}`}
+                        className="flex h-7 w-7 items-center justify-center rounded-lg border border-ink-line text-sm font-bold text-cream-muted transition-colors hover:border-coral hover:text-coral disabled:opacity-40"
+                      >
+                        +
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removeExercise(index)}
+                        aria-label={`Quitar ${exercise.name}`}
+                        className="ml-1 flex h-7 w-7 items-center justify-center rounded-lg text-cream-muted transition-colors hover:bg-coral/10 hover:text-coral"
+                      >
+                        <Icon name="trash" size={14} />
+                      </button>
+                    </div>
                   </div>
-                  <div className="flex shrink-0 items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => changeSets(index, -1)}
-                      disabled={Number(exercise.sets) <= 1}
-                      aria-label={`Restar una serie a ${exercise.name}`}
-                      className="flex h-7 w-7 items-center justify-center rounded-lg border border-ink-line text-sm font-bold text-cream-muted transition-colors hover:border-coral hover:text-coral disabled:opacity-40"
-                    >
-                      −
-                    </button>
-                    <span className="min-w-[62px] text-center text-xs font-bold text-cream">
-                      {exercise.sets} {Number(exercise.sets) === 1 ? "serie" : "series"}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => changeSets(index, 1)}
-                      disabled={Number(exercise.sets) >= 20}
-                      aria-label={`Sumar una serie a ${exercise.name}`}
-                      className="flex h-7 w-7 items-center justify-center rounded-lg border border-ink-line text-sm font-bold text-cream-muted transition-colors hover:border-coral hover:text-coral disabled:opacity-40"
-                    >
-                      +
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => removeExercise(index)}
-                      aria-label={`Quitar ${exercise.name}`}
-                      className="ml-1 flex h-7 w-7 items-center justify-center rounded-lg text-cream-muted transition-colors hover:bg-coral/10 hover:text-coral"
-                    >
-                      <Icon name="trash" size={14} />
-                    </button>
+                  <div className="mt-2 flex items-center gap-2">
+                    <input
+                      type="url"
+                      inputMode="url"
+                      className="input !py-1.5 text-xs"
+                      placeholder="Link de YouTube Shorts para la técnica (opcional)"
+                      aria-label={`Link del video de técnica para ${exercise.name}`}
+                      value={exercise.videoUrl || ""}
+                      onChange={(event) => updateExerciseVideo(index, event.target.value)}
+                    />
+                    {exercise.videoUrl?.trim() && (
+                      <span className="shrink-0 text-[10px] font-bold text-moss">Video cargado</span>
+                    )}
                   </div>
-                </div>
-                <div className="mt-2 flex items-center gap-2">
-                  <input
-                    type="url"
-                    inputMode="url"
-                    className="input !py-1.5 text-xs"
-                    placeholder="Link de YouTube Shorts para la técnica (opcional)"
-                    aria-label={`Link del video de técnica para ${exercise.name}`}
-                    value={exercise.videoUrl || ""}
-                    onChange={(event) => updateExerciseVideo(index, event.target.value)}
-                  />
-                  {exercise.videoUrl?.trim() && (
-                    <span className="shrink-0 text-[10px] font-bold text-moss">Video cargado</span>
-                  )}
-                </div>
-              </li>
-            ))}
+                </li>
+              );
+            })}
           </ol>
         )}
 
@@ -445,13 +778,13 @@ export default function RoutineForm({ initial, nextOrder, onSave, onCancel }) {
         </div>
 
         <div className="mt-4 border-t border-ink-line pt-3">
-          <p className="text-xs font-bold text-cream/80">¿Falta alguno? Creá uno personalizado</p>
+          <p className="text-xs font-bold text-cream/80">Agregar ejercicio nuevo</p>
           <div className="mt-2 grid grid-cols-[1fr_74px_auto] gap-2">
             <input
               className="input !py-2 text-sm"
               maxLength={120}
               placeholder="Nombre del ejercicio"
-              aria-label="Nombre del ejercicio personalizado"
+              aria-label="Nombre del ejercicio nuevo"
               value={form.customName}
               onChange={(event) => {
                 setCustomError("");
@@ -470,7 +803,7 @@ export default function RoutineForm({ initial, nextOrder, onSave, onCancel }) {
               max="20"
               step="1"
               className="input !py-2 text-center text-sm"
-              aria-label="Series del ejercicio personalizado"
+              aria-label="Series del ejercicio nuevo"
               title="Cantidad de series"
               value={form.customSets}
               onChange={(event) => {
@@ -488,104 +821,34 @@ export default function RoutineForm({ initial, nextOrder, onSave, onCancel }) {
 
       <section className="grid gap-4 sm:grid-cols-2">
         <div>
-          <p className="label !mb-1.5">Duración</p>
-          <ChipGroup
-            options={DURATION_OPTIONS.map(String)}
-            value={form.durationMinutes}
-            onChange={(value) => setForm({ ...form, durationMinutes: value })}
-            customPlaceholder="Minutos (ej: 35)"
-            customInputProps={{ type: "number", min: 1, max: 1000, step: 1 }}
-          />
-          <p className="mt-1 text-[10px] text-cream-muted">Minutos.</p>
-        </div>
-        <div>
           <p className="label !mb-1.5">Nivel</p>
-          <ChipGroup options={LEVEL_OPTIONS} value={form.level} onChange={(value) => setForm({ ...form, level: value })} customPlaceholder="Nivel personalizado" />
+          <SingleChipGroup
+            options={LEVEL_OPTIONS}
+            value={form.level}
+            onChange={(value) => setForm({ ...form, level: value })}
+            customPlaceholder="Nivel personalizado"
+          />
         </div>
         <div>
           <p className="label !mb-1.5">Objetivo</p>
-          <ChipGroup options={OBJECTIVE_OPTIONS} value={form.objective} onChange={(value) => setForm({ ...form, objective: value })} customPlaceholder="Objetivo personalizado" />
+          <SingleChipGroup
+            options={OBJECTIVE_OPTIONS}
+            value={form.objective}
+            onChange={(value) => setForm({ ...form, objective: value })}
+            customPlaceholder="Objetivo personalizado"
+          />
         </div>
-        <div>
+        <div className="sm:col-span-2">
           <p className="label !mb-1.5">Elementos</p>
-          <ChipGroup options={EQUIPMENT_OPTIONS} value={form.equipment} onChange={(value) => setForm({ ...form, equipment: value })} customPlaceholder="Elementos personalizados" />
+          <MultiChipGroup
+            options={EQUIPMENT_OPTIONS}
+            selected={form.equipment}
+            onChange={(value) => setForm({ ...form, equipment: value })}
+            customPlaceholder="Elementos personalizados"
+          />
+          <p className="mt-1.5 text-[10px] text-cream-muted">Podés elegir varios elementos tocando cada opción.</p>
         </div>
       </section>
-
-      <div>
-        <label className="label !mb-1.5" htmlFor={`routine-video-${uid}`}>Link del video</label>
-        <input
-          id={`routine-video-${uid}`}
-          className="input"
-          placeholder="https://… (opcional)"
-          value={form.videoUrl}
-          onChange={(event) => setForm({ ...form, videoUrl: event.target.value })}
-        />
-      </div>
-
-      <div>
-        <button
-          type="button"
-          onClick={() => setForm((current) => ({ ...current, showAdvanced: !current.showAdvanced }))}
-          className="flex items-center gap-1.5 text-xs font-bold text-cream-muted transition-colors hover:text-coral"
-          aria-expanded={form.showAdvanced}
-        >
-          <Icon name="chevron-down" size={14} className={`transition-transform duration-200 ${form.showAdvanced ? "rotate-180" : ""}`} />
-          Más opciones: día, categorías y descripción
-        </button>
-        {form.showAdvanced && (
-          <div className="mt-3 animate-fade-in space-y-3 rounded-2xl border border-ink-line bg-ink-raised/50 p-3">
-            <div>
-              <p className="label !mb-1.5">Categorías</p>
-              <div className="flex flex-wrap gap-2">
-                {categoryOptions.map((category) => {
-                  const active = form.categories.includes(category);
-                  return (
-                    <button
-                      key={category}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => toggleCategory(category)}
-                      className={`rounded-full border px-3 py-1.5 text-xs font-bold transition-all duration-200 active:scale-95 ${
-                        active
-                          ? "border-coral bg-coral text-white"
-                          : "border-ink-line bg-ink-surface text-cream-muted hover:border-coral/40 hover:text-coral"
-                      }`}
-                    >
-                      {category}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-            <div>
-              <label className="label !mb-1.5" htmlFor={`routine-order-${uid}`}>Orden / día</label>
-              <input
-                id={`routine-order-${uid}`}
-                type="number"
-                min="1"
-                step="1"
-                className="input !py-2 text-sm"
-                placeholder={`Automático (${suggestedTitle})`}
-                value={form.order}
-                onChange={(event) => updateOrder(event.target.value)}
-              />
-              <p className="mt-1 text-[10px] text-cream-muted">Si queda vacío se asigna el siguiente día libre. El día 1 es la vista previa gratis.</p>
-            </div>
-            <div>
-              <label className="label !mb-1.5" htmlFor={`routine-description-${uid}`}>Descripción de la clase</label>
-              <textarea
-                id={`routine-description-${uid}`}
-                className="input text-sm"
-                rows={2}
-                placeholder="Ej: Tren inferior + core. Incluye calentamiento y vuelta a la calma."
-                value={form.description}
-                onChange={(event) => setForm({ ...form, description: event.target.value })}
-              />
-            </div>
-          </div>
-        )}
-      </div>
 
       {error && <p role="alert" className="animate-fade-in rounded-xl bg-coral/10 p-3 text-xs font-semibold text-coral-dim">{error}</p>}
       <div className="flex flex-wrap gap-2">

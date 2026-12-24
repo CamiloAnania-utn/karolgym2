@@ -67,7 +67,10 @@ function RoutineRowAdmin({ routine, onRefresh }) {
               {isActive ? "Activa" : "Deshabilitada"}
             </span>
           </p>
-          <p className="text-xs text-cream-muted">{routine.durationMinutes ? `${routine.durationMinutes} min` : "Sin duración"} {routine.videoUrl ? "· video cargado" : "· sin video"} · {exerciseNames.length} ejercicios</p>
+          <p className="text-xs text-cream-muted">
+            {routine.durationMinutes ? `${routine.durationMinutes} min · ` : ""}
+            {exerciseNames.length} {exerciseNames.length === 1 ? "ejercicio" : "ejercicios"}
+          </p>
           {exerciseNames.length > 0 && (
             <p className="mt-0.5 truncate text-[11px] text-cream-muted/80" title={exerciseNames.join(", ")}>
               {exerciseNames.slice(0, 4).join(", ")}{exerciseNames.length > 4 ? ` +${exerciseNames.length - 4}` : ""}

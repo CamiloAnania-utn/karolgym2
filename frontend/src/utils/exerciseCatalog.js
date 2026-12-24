@@ -28,5 +28,5 @@ export const EXERCISE_CATEGORIES = ["Fuerza", "Core", "Cardio", "Movilidad"];
 export const DURATION_OPTIONS = [20, 30, 45, 60];
 export const LEVEL_OPTIONS = ["Inicial", "Intermedio", "Avanzado"];
 export const OBJECTIVE_OPTIONS = ["Full Body", "Fuerza", "Glúteos", "Core", "Cardio", "Resistencia", "Movilidad"];
-export const EQUIPMENT_OPTIONS = ["Sin elementos", "Mancuernas + colchoneta", "Mancuernas", "Colchoneta", "Banda elástica", "Zapatillas", "Barra", "Pesa rusa"];
+export const EQUIPMENT_OPTIONS = ["Sin elementos", "Mancuernas", "Colchoneta", "Banda elástica", "Zapatillas", "Barra", "Pesa rusa"];
 export const CATEGORY_OPTIONS = ["Full Body", "Fuerza", "Glúteos", "Core", "Cardio", "Running", "Movilidad"];
