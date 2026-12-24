@@ -148,17 +148,18 @@ series planificados en la rutina, con series editables/eliminables, descanso con
 sonora y vibración al terminar, resumen final con volumen y comparación ilustrada, comentario de
 desempeño en el historial, transiciones suaves, calendario semanal con rutinas ubicadas por día
 (arrastrar o tocar rutina y día) y opción de mover rutinas salteadas a hoy, caminatas con
-cronómetro, checks con muro de comunidad (sin textos vacíos), solicitud de personalizados, y el
+cronómetro, checks con muro de comunidad (sin textos vacíos, con foto opcional desde la cámara o
+galería del celular y desde el almacenamiento en la computadora), solicitud de personalizados, y el
 panel de administración con CRUD completo de packs/subpacks/rutinas (incluidos ejercicios y series
 por día, con orden validado), contenido gratis, gestión de compras, usuarios y estadísticas.
 
 Quedan como siguientes pasos (señalados también en el documento original como decisiones pendientes):
 
 1. **Integración real de Mercado Pago** (Checkout Pro o API de pagos + webhook de confirmación).
-2. **Subida de archivos**: hoy `videoUrl`, `coverImageUrl`, `thumbnailUrl` y el comprobante de
-   transferencia se cargan como URLs de texto. Para subir archivos directamente habría que sumar
-   almacenamiento (ej. S3/Cloudinary) + un endpoint de upload (el backend ya trae `multer` como
-   dependencia, listo para esto).
+2. **Subida de más archivos**: las fotos de los checks ya se suben desde el navegador y se guardan en
+   PostgreSQL (redimensionadas y comprimidas). `videoUrl`, `coverImageUrl`, `thumbnailUrl` y el
+   comprobante de transferencia siguen cargándose como URLs de texto. Para esos archivos habría que
+   sumar almacenamiento (ej. S3/Cloudinary) + endpoints de upload.
 3. **Notificaciones push/email reales**: la configuración de recordatorios (noche anterior / mismo día)
    ya se guarda por usuario; falta el servicio que efectivamente las dispare.
 4. **Generación del "check de caminata" como PNG** para compartir en Instagram.

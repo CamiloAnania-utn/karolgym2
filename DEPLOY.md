@@ -53,6 +53,8 @@ npm run migrate
 > La migración `20261224000000-add-personalized-packs-and-routine-active.js` agrega columnas nuevas (`packs.isPersonalized`, `packs.ownerUserId`, `routines.isActive`) y es **obligatoria** antes de desplegar el backend con planes personalizados privados y rutinas habilitadas/deshabilitadas. Es aditiva y no borra datos.
 >
 > La migración `20261224120000-create-scheduled-routines.js` crea la tabla `scheduled_routines` del calendario semanal y también es **obligatoria** antes de desplegar el backend con el calendario. Es aditiva y no borra datos.
+>
+> La migración `20261224130000-add-photos-to-checks.js` agrega las columnas `checks.photoData` y `checks.photoMime` para las fotos de los checks y es **obligatoria** antes de desplegar el backend con subida de fotos. Es aditiva y no borra datos.
 
 En una base Neon existente, la migración inicial puede estar marcada como aplicada; ver `backend/MIGRATIONS.md`. Si la tabla `coupons` no existe, hay que correr la migración correspondiente.
 
@@ -159,6 +161,7 @@ Después del primer deploy de Vercel, copiar la URL final y cargarla en `CLIENT_
 10. En el detalle de un subpack, el botón dice **Coordinar mi pack**, el precio se muestra como **Precio de referencia** y el checkout muestra exactamente: *"Habla con Karol, que te asignará tu pack de entrenamiento."*
 11. En admin, las secciones **Compras** y **Cupones** quedan ocultas del menú; en cuenta, **Mis compras** también.
 12. Con una clienta que tenga un pack activo, en **Calendario**: asignar una rutina a un día, recargar y verificar que persiste; moverla a otro día; quitar una rutina; y en un día pasado usar **Mover a hoy**.
+13. Con una clienta, en **Checks**: crear uno público con una foto desde el celular (probar **Abrir cámara** y **Elegir de galería**) y otro desde la computadora (**Subir imagen**); verificar que la foto aparece en **Mis checks** y en **Comunidad**, y que un check privado con foto solo se ve con su propia sesión.
 
 ---
 

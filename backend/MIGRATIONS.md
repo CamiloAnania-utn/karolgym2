@@ -91,6 +91,7 @@ Correr `npm run migrate` desde `backend/` las aplica en orden:
 | `20261218060000-add-exercises-to-routines.js` | Agrega `routines.exercises` (JSONB) con la lista planificada de ejercicios y series (`[{ name, sets }]`). |
 | `20261224000000-add-personalized-packs-and-routine-active.js` | Agrega `packs.isPersonalized`, `packs.ownerUserId` (único, FK a `users`, `SET NULL`) para el plan privado de cada clienta y `routines.isActive` (default `true`) para habilitar/deshabilitar rutinas sin borrarlas. Todo aditivo. |
 | `20261224120000-create-scheduled-routines.js` | Crea la tabla `scheduled_routines` (`userId`, `routineId`, `scheduledDate` DATEONLY, FKs con `CASCADE`) con índice único `(userId, routineId, scheduledDate)` e índice `(userId, scheduledDate)` para el calendario semanal. Todo aditivo. |
+| `20261224130000-add-photos-to-checks.js` | Agrega `checks.photoData` (BYTEA) y `checks.photoMime` (STRING 50) para guardar la foto opcional subida en cada check. Todo aditivo. |
 
 Estado local actual: `20261020000000-initial-schema.js` quedó marcada como aplicada en
 `SequelizeMeta` (la base ya tenía el schema) y las migraciones hasta `20261224000000` están

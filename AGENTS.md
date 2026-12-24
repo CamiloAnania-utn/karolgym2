@@ -101,7 +101,7 @@ karolgym/
 - **FreeContent**: contenido gratuito. Sus metadatos son públicos, pero el listado nunca expone `videoUrl` y reproducir el video requiere sesión.
 - **Favorite**, **CompletedWorkout** y **NotificationSetting**: favoritos, historial/progreso y recordatorios. `CompletedWorkout` guarda `completedAt`, `durationSeconds` y `comment`.
 - **Walk**: caminatas con duración y métricas de actividad.
-- **Check**: publicaciones privadas o visibles en el muro de comunidad.
+- **Check**: publicaciones privadas o visibles en el muro de comunidad. El texto (`note`) es obligatorio; la foto es opcional y se sube como archivo (`photoData` BYTEA + `photoMime`, con `photoUrl` legado). El listado y el muro devuelven `hasPhoto` sin incluir los bytes.
 - **PersonalizedRequest**: solicitud y revisión de planes personalizados 1:1.
 - **Coupon**: descuentos porcentuales o fijos, vigencia, estado y límite de usos.
 - **RoutineWeightLog**: series registradas por rutina/ejercicio con `weightKg`, `repetitions`, `setNumber` y `performedAt`; alimentan el entreno guiado y la comparación semanal.
@@ -118,7 +118,7 @@ Reglas importantes:
 - Los cupones se previsualizan antes de comprar y su descuento nunca supera el precio base. La validación y el consumo de usos son atómicos (transacción con lock); si la compra se rechaza, se devuelve el uso.
 - El listado público de contenido gratuito no incluye `videoUrl` y muestra todo el contenido cargado (no hay estado borrador); el detalle solo entrega `videoUrl` con sesión (`attachUserIfPresent`). En el panel, el formulario de contenido gratuito solo pide Título, Tipo de ejercicio (con opción de agregar uno nuevo), URL del video de YouTube Shorts y Descripción opcional; al guardar se publica automáticamente y se conservan los campos previos (miniatura, duración) si existían.
 - Registrar un entreno con `POST /api/cuenta/historial` no duplica la misma rutina el mismo día y valida existencia y acceso.
-- Los checks requieren siempre un texto no vacío (se recorta antes de guardar), tanto públicos como privados; el muro de comunidad además excluye notas vacías.
+- Los checks requieren siempre un texto no vacío (se recorta antes de guardar), tanto públicos como privados; el muro de comunidad además excluye notas vacías. `POST /api/checks` acepta `multipart/form-data` con una foto opcional (campo `photo`; JPG, PNG, WebP o GIF, hasta 8 MB) además del texto. El backend valida los magic bytes, guarda la imagen en PostgreSQL y la entrega solo con sesión en `GET /api/checks/:id/photo`; si el check es privado, solo su dueña o admin pueden verla. En el navegador la foto se redimensiona a máx. 1600 px en JPEG antes de subirla; en celular/tablet se ofrecen cámara (`capture="environment"`) y galería, en computadora solo selector de archivo.
 - Las fechas del calendario viajan como `YYYY-MM-DD` sin hora ni zona horaria. El backend valida fechas reales, exige que la rutina siga activa y pertenezca a un `UserPack` activo de la usuaria, y evita que una misma rutina quede dos veces en la misma semana. El calendario no modifica el historial ni marca entrenamientos completados.
 
 ## Endpoints de la API
@@ -199,8 +199,9 @@ Leyenda de acceso:
 | PUT | `/api/caminatas/:id` | Usuario | Actualizar/finalizar una caminata |
 | GET | `/api/caminatas` | Usuario | Listar caminatas propias |
 | GET | `/api/checks/comunidad` | Público | Ver el muro público de comunidad |
-| POST | `/api/checks` | Usuario | Crear un check |
-| GET | `/api/checks/mios` | Usuario | Listar checks propios |
+| POST | `/api/checks` | Usuario | Crear un check (texto obligatorio; foto opcional por `multipart/form-data` en el campo `photo`) |
+| GET | `/api/checks/mios` | Usuario | Listar checks propios (incluye `hasPhoto`) |
+| GET | `/api/checks/:id/photo` | Usuario | Ver la foto de un check público o propio (privado solo dueña/admin) |
 | POST | `/api/personalizados` | Usuario | Solicitar un plan personalizado |
 | GET | `/api/personalizados/mias` | Usuario | Consultar solicitudes propias |
 
@@ -299,6 +300,7 @@ npm run preview           # Servir el build localmente
 - La duración preferida de descanso se persiste por usuaria en `localStorage` (`karolgym_rest_seconds_${user.id}`).
 - El calendario (`CalendarPage.jsx`) guarda las asignaciones en `scheduled_routines` mediante los endpoints `/api/cuenta/calendario`. Cada semana se consulta aparte; una rutina puede planificarse en semanas distintas, pero una sola vez por semana. `mover a hoy` actualiza la asignación existente y, si el día de hoy cae en otra semana, la vista salta a la semana actual. Las fechas se calculan en horario local del navegador y se envían como `YYYY-MM-DD`.
 - Las transiciones suaves del entreno y de los checks usan clases `.animate-fade-in`, `.animate-slide-up`, `.animate-card-in` y `.animate-pop-in` definidas en `index.css`, respetando `prefers-reduced-motion`.
+- Las fotos de los checks se preparan en `frontend/src/utils/image.js` (`prepareCheckPhoto` reduce a 1600 px y comprime en JPEG; `isMobileDevice` decide si mostrar cámara + galería o solo archivo). `ChecksPage.jsx` las previsualiza, las envía como `FormData` y carga las fotos ya guardadas con Axios como `blob` (para poder mandar el token) mediante `URL.createObjectURL`, por lo que las etiquetas `<img>` no pueden pedir directamente la URL protegida.
 - No hay pruebas automatizadas, linting ni formateo configurados. Como verificación mínima, ejecutar `npm run build` en frontend y comprobar `/api/health` junto con el flujo manual afectado.
 
 ## Precauciones y funcionalidades pendientes
@@ -306,7 +308,7 @@ npm run preview           # Servir el build localmente
 - Leer `backend/MIGRATIONS.md` antes de migrar. En una base Neon ya existente, la migración inicial debe marcarse como aplicada; en bases nuevas se ejecuta normalmente. `create-coupons` sí debe correr si falta la tabla `coupons`; la unicidad de `(subPackId, order)` requiere que no haya duplicados previos. La migración de ejercicios de rutina agrega `routines.exercises` con `[]` por defecto: las rutinas existentes deben completarse desde el panel de admin.
 - `npm run seed` utiliza `sync({ force: true })` y **elimina todos los datos**. `npm run seed:users` agrega alumnas demo sin borrar.
 - Mercado Pago y su webhook aún no están integrados; las transferencias dependen de revisión manual. El aviso de transferencia se registra con `transferSentAt` aunque no se adjunte comprobante.
-- Videos, imágenes y comprobantes se almacenan como URLs; no existe todavía subida de archivos.
+- Videos, imágenes de catálogo y comprobantes se almacenan como URLs; no existe subida de esos archivos. La excepción son las fotos de los checks, que se suben con Multer (memoria) y se guardan como BYTEA en PostgreSQL.
 - El calendario semanal asigna rutinas activas a fechas manualmente mediante `ScheduledRoutine`; no marca automáticamente rutinas como completadas ni las mueve solo si una fecha pasa.
 - Las preferencias de notificaciones se guardan en el backend, pero no hay envío real de emails o push; la sección de recordatorios ya no se muestra en Mi espacio.
 - Las métricas de caminatas se estiman desde el tiempo transcurrido; no hay medición GPS o de sensores.
