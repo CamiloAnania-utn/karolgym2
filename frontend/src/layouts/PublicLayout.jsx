@@ -11,6 +11,11 @@ const NAV_LINKS = [
   { to: "/personalizados", label: "Personalizado 1:1" },
 ];
 
+function scrollToTop() {
+  const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
+}
+
 export default function PublicLayout() {
   const { user, logout } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -99,7 +104,15 @@ export default function PublicLayout() {
 
       <footer className="hidden border-t border-ink-line bg-ink-surface md:block">
         <div className="section flex flex-col items-center justify-between gap-5 py-9 text-sm text-cream-muted sm:flex-row">
-          <Logo />
+          <button
+            type="button"
+            onClick={scrollToTop}
+            aria-label="Volver arriba"
+            title="Volver arriba"
+            className="cursor-pointer rounded-xl transition-opacity hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-coral"
+          >
+            <Logo />
+          </button>
           <p>© {new Date().getFullYear()} KAROLGYM. Entrená a tu manera.</p>
           <div className="flex min-w-[120px] flex-wrap items-center justify-end gap-x-4 gap-y-2">
             {INSTAGRAM_URL && (
