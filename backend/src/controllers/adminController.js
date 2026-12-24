@@ -407,7 +407,17 @@ function freeContentFields(body, { partial = false } = {}) {
     if (!category || category.length > 60) return { error: "Ingresá una categoría válida" };
     fields.category = category;
   }
-  if (body.videoUrl !== undefined) fields.videoUrl = body.videoUrl || null;
+  if (!partial || body.videoUrl !== undefined) {
+    const rawVideo = String(body.videoUrl || "").trim();
+    if (!rawVideo) {
+      if (!partial) return { error: "Ingresá la URL del video de YouTube Shorts" };
+      fields.videoUrl = null;
+    } else {
+      const videoUrl = normalizeYouTubeUrl(rawVideo);
+      if (!videoUrl) return { error: "La URL del video debe ser un link válido de YouTube" };
+      fields.videoUrl = videoUrl;
+    }
+  }
   if (body.thumbnailUrl !== undefined) fields.thumbnailUrl = body.thumbnailUrl || null;
   if (body.description !== undefined) fields.description = body.description || null;
   if (body.durationMinutes !== undefined) {
@@ -418,18 +428,14 @@ function freeContentFields(body, { partial = false } = {}) {
       fields.durationMinutes = duration;
     }
   }
-  if (body.isPublished !== undefined) {
-    const published = parseBoolean(body.isPublished);
-    if (published === null) return { error: "isPublished debe ser verdadero o falso" };
-    fields.isPublished = published;
-  }
   return { fields };
 }
 
 exports.createFreeContent = async (req, res) => {
   const { fields, error } = freeContentFields(req.body);
   if (error) return badRequest(res, error);
-  const item = await FreeContent.create({ ...fields, isPublished: fields.isPublished ?? false });
+  // El contenido gratuito se publica al guardarse: no hay estado borrador en el panel.
+  const item = await FreeContent.create({ ...fields, isPublished: true });
   res.status(201).json({ item });
 };
 
@@ -438,7 +444,7 @@ exports.updateFreeContent = async (req, res) => {
   if (!item) return badRequest(res, "No encontrado", 404);
   const { fields, error } = freeContentFields(req.body, { partial: true });
   if (error) return badRequest(res, error);
-  Object.assign(item, fields);
+  Object.assign(item, fields, { isPublished: true });
   await item.save();
   res.json({ item });
 };

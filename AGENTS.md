@@ -115,7 +115,7 @@ Reglas importantes:
 - Las demás rutinas requieren un `UserPack` activo. Lo mismo aplica a registrar pesos, terminar un entreno y marcar completado en el historial.
 - Las compras comienzan como pendientes y la confirmación administrativa crea el acceso al pack. No se puede confirmar una compra rechazada ni rechazar una confirmada.
 - Los cupones se previsualizan antes de comprar y su descuento nunca supera el precio base. La validación y el consumo de usos son atómicos (transacción con lock); si la compra se rechaza, se devuelve el uso.
-- El listado público de contenido gratuito no incluye `videoUrl`; el detalle solo lo entrega con sesión (`attachUserIfPresent`).
+- El listado público de contenido gratuito no incluye `videoUrl` y muestra todo el contenido cargado (no hay estado borrador); el detalle solo entrega `videoUrl` con sesión (`attachUserIfPresent`). En el panel, el formulario de contenido gratuito solo pide Título, Tipo de ejercicio (con opción de agregar uno nuevo) y URL del video de YouTube Shorts; al guardar se publica automáticamente y se conservan los campos previos (miniatura, descripción, duración) si existían.
 - Registrar un entreno con `POST /api/cuenta/historial` no duplica la misma rutina el mismo día y valida existencia y acceso.
 - Los checks requieren siempre un texto no vacío (se recorta antes de guardar), tanto públicos como privados; el muro de comunidad además excluye notas vacías.
 

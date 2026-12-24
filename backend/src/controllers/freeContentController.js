@@ -4,7 +4,7 @@ const { FreeContent } = require("../models");
 // El listado nunca expone videoUrl (solo se entrega en el detalle con sesion iniciada).
 exports.list = async (req, res) => {
   const { category } = req.query;
-  const where = { isPublished: true };
+  const where = {};
   if (category) where.category = category;
   const items = await FreeContent.findAll({
     where,
@@ -16,7 +16,7 @@ exports.list = async (req, res) => {
 
 // Se puede ver la ficha sin cuenta, pero el video (videoUrl) solo se entrega si hay sesion.
 exports.get = async (req, res) => {
-  const item = await FreeContent.findOne({ where: { id: req.params.id, isPublished: true } });
+  const item = await FreeContent.findOne({ where: { id: req.params.id } });
   if (!item) return res.status(404).json({ error: "No encontrado" });
 
   const data = item.toJSON();

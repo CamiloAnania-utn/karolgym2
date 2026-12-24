@@ -5,20 +5,41 @@ import FreeContentCard from "../components/FreeContentCard";
 import Icon from "../components/Icon";
 import PageLoader from "../components/PageLoader";
 
-const CATEGORIES = ["Tecnica", "Movilidad", "CORE", "Running", "Caminatas"];
+const BASE_CATEGORIES = ["Tecnica", "Movilidad", "CORE", "Running", "Caminatas"];
+
+function uniqueCategories(values) {
+  const result = [];
+  const seen = new Set();
+  for (const value of values) {
+    const trimmed = String(value || "").trim();
+    if (!trimmed) continue;
+    const key = trimmed.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(trimmed);
+  }
+  return result;
+}
 
 export default function FreeContentListPage() {
   const [items, setItems] = useState([]);
   const [category, setCategory] = useState("");
+  const [categories, setCategories] = useState(BASE_CATEGORIES);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     setLoading(true);
-    api.get("/contenido-gratis", { params: category ? { category } : {} })
-      .then((res) => setItems(res.data.items))
+    api.get("/contenido-gratis")
+      .then((res) => {
+        const loaded = res.data.items || [];
+        setItems(loaded);
+        setCategories(uniqueCategories([...BASE_CATEGORIES, ...loaded.map((item) => item.category)]));
+      })
       .catch(() => setItems([]))
       .finally(() => setLoading(false));
-  }, [category]);
+  }, []);
+
+  const visibleItems = category ? items.filter((item) => item.category === category) : items;
 
   return (
     <div className="section py-8 sm:py-12">
@@ -32,7 +53,7 @@ export default function FreeContentListPage() {
       </header>
 
       <div className="no-scrollbar -mx-5 mt-7 flex gap-2 overflow-x-auto px-5 pb-2 sm:mx-0 sm:flex-wrap sm:px-0">
-        {["", ...CATEGORIES].map((item) => (
+        {["", ...categories].map((item) => (
           <button
             key={item || "todos"}
             onClick={() => setCategory(item)}
@@ -50,8 +71,8 @@ export default function FreeContentListPage() {
         <PageLoader label="Cargando contenido..." />
       ) : (
         <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
-          {items.map((item) => <FreeContentCard key={item.id} item={item} />)}
-          {items.length === 0 && (
+          {visibleItems.map((item) => <FreeContentCard key={item.id} item={item} />)}
+          {visibleItems.length === 0 && (
             <div className="card col-span-full p-10 text-center text-sm text-cream-muted">Todavía no hay contenido en esta categoría.</div>
           )}
         </div>
