@@ -116,6 +116,7 @@ function ItemForm({ initial, categories, onSave, onCancel }) {
   const [customMode, setCustomMode] = useState(false);
   const [newCategory, setNewCategory] = useState("");
   const [videoUrl, setVideoUrl] = useState(initial?.videoUrl || "");
+  const [description, setDescription] = useState(initial?.description || "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -144,6 +145,7 @@ function ItemForm({ initial, categories, onSave, onCancel }) {
         title: cleanTitle,
         category: finalCategory,
         videoUrl: cleanVideo,
+        description: description.trim(),
       });
     } catch (err) {
       setError(err.response?.data?.error || "No se pudo guardar. Revisá los datos e intentá de nuevo.");
@@ -240,6 +242,21 @@ function ItemForm({ initial, categories, onSave, onCancel }) {
         <p className="mt-1.5 text-[11px] text-cream-muted">
           Se guarda automáticamente como link de YouTube Shorts. También acepta youtube.com/watch o youtu.be.
         </p>
+      </div>
+
+      <div>
+        <label className="label !mb-1.5" htmlFor="free-description">Descripción</label>
+        <textarea
+          id="free-description"
+          rows={3}
+          className="input resize-y"
+          placeholder="Descripción (opcional)"
+          value={description}
+          onChange={(event) => {
+            setError("");
+            setDescription(event.target.value);
+          }}
+        />
       </div>
 
       {error && <p role="alert" className="animate-fade-in rounded-xl bg-coral/10 p-3 text-xs font-semibold text-coral-dim">{error}</p>}
